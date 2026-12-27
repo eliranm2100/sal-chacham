@@ -1,3 +1,5 @@
+import { buildIndex, search } from "./smart.js";
+
 // ---------- helpers ----------
 const $ = (s, el = document) => el.querySelector(s);
 const app = $("#app");
@@ -8,7 +10,10 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const EMOJI = [[/חלב|שמנת|יוגורט|לבן|מעדן|גבינ|קוטג|חמאה/, "🥛"], [/לחם|פית|לחמני|חלה|באגט/, "🍞"], [/ביצ/, "🥚"], [/קפה|נס |אספרסו/, "☕"], [/תה /, "🍵"], [/שוקולד|ופל|במבה|ביסלי|חטיף|עוגי|ממתק|סוכרי/, "🍫"], [/שמן/, "🫒"], [/פסטה|ספגטי|אטריות/, "🍝"], [/אורז/, "🍚"], [/עוף|שניצל|בשר|נקניק|קבב|המבורגר/, "🍗"], [/דג|טונה|סלמון/, "🐟"], [/מיץ|משקה|קולה|מים|סודה|בירה|יין/, "🥤"], [/נייר|טואלט|מגבות/, "🧻"], [/סבון|שמפו|מרכך|ניקוי|אקונומיקה|כביסה|כלים/, "🧴"], [/תפוח|בננ|ירק|פרי|עגבני|מלפפון/, "🍎"], [/דגני|קורנפלקס|גרנולה/, "🥣"], [/גלידה|ארטיק/, "🍦"], [/רוטב|קטשופ|מיונז|חומוס|טחינה/, "🥫"]];
 const emojiFor = (name = "") => (EMOJI.find(([re]) => re.test(name)) || [, "🛍️"])[1];
-const img = (src, cls = "s-img", name = "") => src ? `<img class="${cls}" src="${esc(src)}" alt="" loading="lazy">` : `<div class="${cls} ph">${emojiFor(name)}</div>`;
+// תמונה אמיתית אם יש; אם אין או שנכשלה בטעינה, איור לפי קטגוריה
+const img = (src, cls = "s-img", name = "") => src
+  ? `<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-ph="${emojiFor(name)}" onerror="this.outerHTML='<div class=&quot;'+this.className+' ph&quot;>'+this.dataset.ph+'</div>'">`
+  : `<div class="${cls} ph">${emojiFor(name)}</div>`;
 
 async function api(path, params = {}) {
   if (window.SAL_STATIC) return staticApi[path](params);
@@ -28,16 +33,22 @@ const getJSON = (name) => {
   }
   return fileCache.get(name);
 };
-const normText = (s) => String(s || "").toLowerCase().replace(/["'״׳`-]/g, " ").replace(/\s+/g, " ");
-// מוצרים נפוצים נטענים ראשונים; השאר (מוצרים שנמכרים ב-1–5 סניפים) נטענים ברקע ומצטרפים כשמוכנים
-const unpack = (j) => j.p.map((r) => { const p = [r[0], r[1], j.m[r[2]], r[3], r[4], r[5], r[6]]; return { p, text: " " + normText(p[1] + " " + p[2]) }; });
-let mainIndex = null, restIndex = null, restReady = null;
+const IMG_BASE = "https://images.openfoodfacts.org/images/products/";
+// [ברקוד, שם, יצרן, סניפים, רשתות, מינ', מקס', שמות נוספים, תמונה]
+const unpack = (j) => j.p.map((r) => [r[0], r[1], j.m[r[2]], r[3], r[4], r[5], r[6], r[7] || "", r[8] ? (r[8].startsWith("http") ? r[8] : IMG_BASE + r[8]) : ""]);
+const textOf = (p) => `${p[1]} ${p[2]} ${p[7]}`;
+// מוצרים נפוצים נטענים ראשונים; השאר (מוצרים שנמכרים ב-1–5 סניפים) נטענים ברקע ומצטרפים לאינדקס כשמוכנים
+let mainList = null, fullList = null, mainIdx = null, fullIdx = null, restReady = false;
 async function products({ all = false } = {}) {
-  mainIndex ??= getJSON("products.json").then(unpack);
-  restIndex ??= getJSON("products-rest.json").then(unpack).then((r) => (restReady = r));
-  const main = await mainIndex;
-  if (all) return main.concat(await restIndex);
-  return restReady ? main.concat(restReady) : main;
+  mainList ??= getJSON("products.json").then(unpack);
+  fullList ??= Promise.all([mainList, getJSON("products-rest.json").then(unpack)]).then(([a, b]) => a.concat(b));
+  return all ? fullList : mainList;
+}
+async function smartIndex({ all = false } = {}) {
+  mainIdx ??= products().then((l) => buildIndex(l, textOf));
+  fullIdx ??= products({ all: true }).then((l) => buildIndex(l, textOf)).then((ix) => { restReady = true; return ix; });
+  if (all || restReady) return fullIdx;
+  return mainIdx;
 }
 async function storesById() {
   const s = await getJSON("stores.json");
@@ -49,17 +60,19 @@ const staticApi = {
   async cities() { return (await getJSON("cities.json")).map(([city, stores, chains]) => ({ city, stores, chains })); },
   async search({ term = "", from = 0 }) {
     term = term.trim();
-    const isCode = /^\d{5,14}$/.test(term);
-    const toks = normText(term).trim().split(" ").filter(Boolean);
-    if (!toks.length) return { items: [] };
-    const bc = term.replace(/^0+/, "");
-    // התאמה לתחילת מילה, כמו בחיפוש בשרת
-    const find = (list) => isCode ? list.filter((x) => x.p[0] === bc) : list.filter((x) => toks.every((t) => x.text.includes(" " + t)));
-    let hits = find(await products({ all: isCode }));
-    if (hits.length < 20 && !restReady) hits = find(await products({ all: true }));
+    if (!term) return { items: [] };
+    let hits;
+    if (/^\d{5,14}$/.test(term)) {
+      const bc = term.replace(/^0+/, "");
+      hits = (await products({ all: true })).filter((p) => p[0] === bc);
+    } else {
+      // חיפוש חכם: שפה חופשית, כתיב שונה, אנגלית, כל השמות של המוצר בכל הרשתות
+      hits = search(await smartIndex(), term, (p) => p[4] * 10000 + p[3]);
+      if (hits.length < 20 && !restReady) hits = search(await smartIndex({ all: true }), term, (p) => p[4] * 10000 + p[3]);
+    }
     from = +from;
     return {
-      items: hits.slice(from, from + 20).map(({ p }) => ({ id: p[0], barcode: p[0], name: p[1], manufacturer: p[2], image: "", stores: p[3], chains: p[4], priceMin: p[5], priceMax: p[6] })),
+      items: hits.slice(from, from + 20).map((p) => ({ id: p[0], barcode: p[0], name: p[1], manufacturer: p[2], image: p[8], stores: p[3], chains: p[4], priceMin: p[5], priceMax: p[6] })),
       nextFrom: hits.length > from + 20 ? from + 20 : null,
     };
   },
@@ -69,7 +82,7 @@ const staticApi = {
     let lo = 0, hi = buckets.length - 1;
     while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (+buckets[mid] <= bc) lo = mid; else hi = mid - 1; }
     const b = await getJSON(`p/${lo}.json`);
-    const meta = (await products({ all: true })).find((x) => x.p[0] === String(bc))?.p;
+    const meta = (await products({ all: true })).find((p) => p[0] === String(bc));
     const stores = [];
     for (const [sid, price, si] of b.items[bc] || []) {
       const s = st.byId.get(sid);
@@ -81,7 +94,7 @@ const staticApi = {
         sale: sale ? { price: sale[0], minQty: sale[1], desc: sale[2], club: !!sale[3] } : null,
       });
     }
-    return { id: String(bc), name: meta?.[1] || "", manufacturer: meta?.[2] || "", image: "", stores };
+    return { id: String(bc), name: meta?.[1] || "", manufacturer: meta?.[2] || "", image: meta?.[8] || "", stores };
   },
 };
 const locParams = () => state.loc ? { city: state.loc.city } : {};
@@ -653,4 +666,4 @@ renderCartCount();
 renderDrawer();
 route();
 // במצב סטטי טוענים את אינדקס החיפוש ברקע, כדי שהחיפוש הראשון יהיה מיידי
-if (window.SAL_STATIC) setTimeout(() => products().catch(() => {}), 1200);
+if (window.SAL_STATIC) setTimeout(() => smartIndex().then(() => smartIndex({ all: true })).catch(() => {}), 800);

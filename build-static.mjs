@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openDb } from "./lib/db.mjs";
 import { bestSale } from "./lib/sales.mjs";
+import { loadImages } from "./lib/images.mjs";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const OUT = join(HERE, "dist");
@@ -56,6 +57,17 @@ function promosFor(barcode) {
   return out;
 }
 
+// שמות נוספים של כל מוצר (כל רשת קוראת לו אחרת): רק המילים שלא מופיעות כבר בשם הראשי
+const altNames = new Map();
+for (const r of db.prepare("SELECT barcode, name FROM product_names").iterate()) (altNames.get(r.barcode) || altNames.set(r.barcode, []).get(r.barcode)).push(r.name);
+const aliasesOf = (bc, main) => {
+  const have = new Set(String(main).split(/\s+/));
+  const extra = new Set();
+  for (const n of altNames.get(bc) || []) for (const w of n.split(/\s+/)) if (w && !have.has(w)) extra.add(w);
+  return [...extra].join(" ").slice(0, 160);
+};
+const images = await loadImages();
+
 const products = [];
 const buckets = [];
 let bucket = null, size = 0, nPrices = 0;
@@ -90,8 +102,8 @@ const finish = () => {
   const p = !info.done && info.value.barcode === cur ? info.value : { name: "", manufacturer: "" };
   const prices = rows.map((r) => r.price);
   const nChains = new Set(rows.map((r) => chainOf.get(r.sid))).size;
-  // [ברקוד, שם, יצרן, מספר סניפים, מספר רשתות, מחיר מינימלי, מחיר מקסימלי]
-  products.push([String(cur), p.name, p.manufacturer, rows.length, nChains, Math.min(...prices), Math.max(...prices)]);
+  // [ברקוד, שם, יצרן, מספר סניפים, מספר רשתות, מחיר מינימלי, מחיר מקסימלי, שמות נוספים, תמונה]
+  products.push([String(cur), p.name, p.manufacturer, rows.length, nChains, Math.min(...prices), Math.max(...prices), aliasesOf(cur, p.name), images[cur]?.u || ""]);
   emit(cur, rows);
 };
 for (const r of db.prepare("SELECT barcode, sid, price FROM prices ORDER BY barcode").iterate()) {
@@ -105,7 +117,7 @@ flush();
 products.sort((a, b) => b[4] - a[4] || b[3] - a[3]);
 const makers = [...new Set(products.map((p) => p[2]))];
 const makerIdx = new Map(makers.map((m, i) => [m, i]));
-const pack = (list) => ({ m: makers, p: list.map((p) => [p[0], p[1], makerIdx.get(p[2]), p[3], p[4], p[5], p[6]]) });
+const pack = (list) => ({ m: makers, p: list.map((p) => [p[0], p[1], makerIdx.get(p[2]), p[3], p[4], p[5], p[6], p[7], p[8]]) });
 put("products.json", pack(products.filter((p) => p[3] >= 6)));
 put("products-rest.json", pack(products.filter((p) => p[3] < 6)));
 put("buckets.json", buckets.map(String));

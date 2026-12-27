@@ -8,6 +8,8 @@ import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openDb } from "./lib/db.mjs";
 import { bestSale } from "./lib/sales.mjs";
+import { loadImages, imageUrl } from "./lib/images.mjs";
+import { buildIndex, search as smartSearch } from "./public/smart.js";
 
 const PORT = process.env.PORT || 3000;
 const HERE = fileURLToPath(new URL(".", import.meta.url));
@@ -21,7 +23,7 @@ function runUpdate() {
   if (updating) return;
   console.log(`[${new Date().toLocaleTimeString("he-IL")}] מתחיל עדכון מחירים…`);
   updating = fork(join(HERE, "ingest.mjs"), [], { execArgv: ["--no-warnings"], stdio: "inherit" });
-  updating.on("exit", (c) => { console.log(`[${new Date().toLocaleTimeString("he-IL")}] עדכון הסתיים (${c})`); updating = null; cache.clear(); });
+  updating.on("exit", (c) => { console.log(`[${new Date().toLocaleTimeString("he-IL")}] עדכון הסתיים (${c})`); updating = null; cache.clear(); pIndex = null; loadImages().then((x) => (images = x)); });
 }
 function scheduleUpdates() {
   const last = db.prepare("SELECT v FROM meta WHERE k = 'last_ingest'").get()?.v;
@@ -35,12 +37,23 @@ function scheduleUpdates() {
 const cache = new Map();
 const cached = (key, fn) => { if (!cache.has(key)) { cache.set(key, fn()); if (cache.size > 500) cache.delete(cache.keys().next().value); } return cache.get(key); };
 
-const ONLINE = /אונליין|online|משלוח|אינטרנט|wolt|וולט/i;
-
-function ftsQuery(term) {
-  const toks = term.replace(/["'*()^:%״׳-]/g, " ").split(/\s+/).filter(Boolean).slice(0, 6);
-  return toks.length ? toks.map((t) => `"${t}"*`).join(" AND ") : null;
+// אינדקס החיפוש החכם נבנה פעם אחת בזיכרון (ונבנה מחדש אחרי כל עדכון)
+let images = {};
+loadImages().then((x) => (images = x));
+let pIndex = null;
+function productIndex() {
+  if (!pIndex) {
+    const alt = new Map();
+    for (const r of db.prepare("SELECT barcode, name FROM product_names").iterate()) (alt.get(r.barcode) || alt.set(r.barcode, []).get(r.barcode)).push(r.name);
+    const list = db.prepare(`SELECT p.barcode, p.name, p.manufacturer, COUNT(*) n, COUNT(DISTINCT s.chain_id) chains
+      FROM products p JOIN prices pr ON pr.barcode = p.barcode JOIN stores s ON s.sid = pr.sid GROUP BY p.barcode`).all();
+    for (const p of list) p.alias = (alt.get(p.barcode) || []).join(" ");
+    pIndex = { list, index: buildIndex(list, (p) => `${p.name} ${p.manufacturer} ${p.alias}`) };
+  }
+  return pIndex;
 }
+
+const ONLINE = /אונליין|online|משלוח|אינטרנט|wolt|וולט/i;
 
 const api = {
   status() {
@@ -61,27 +74,28 @@ const api = {
       GROUP BY s.city ORDER BY stores DESC`).all());
   },
 
+  // חיפוש חכם (אותו מנוע כמו באתר הציבורי) על כל המוצרים, ואז סינון לפי העיר
   search(q) {
     const term = (q.get("term") || "").trim(), city = q.get("city") || "", from = +(q.get("from") || 0);
     if (term.length < 2) return { items: [] };
     return cached(`s|${term}|${city}|${from}`, () => {
-      const isCode = /^\d{5,14}$/.test(term);
-      const match = isCode ? null : ftsQuery(term);
-      if (!isCode && !match) return { items: [] };
-      const cand = isCode
-        ? `SELECT barcode id FROM products WHERE barcode = ?`
-        : `SELECT rowid id FROM products_fts WHERE products_fts MATCH ? LIMIT 4000`;
-      const sql = `WITH m AS (${cand})
-        SELECT p.barcode, p.name, p.manufacturer, MIN(pr.price) mn, MAX(pr.price) mx, COUNT(*) n, COUNT(DISTINCT s.chain_id) chains
-        FROM m CROSS JOIN products p ON p.barcode = m.id
-        CROSS JOIN prices pr ON pr.barcode = p.barcode
-        CROSS JOIN stores s ON s.sid = pr.sid ${city ? "AND s.city = ?" : ""}
-        GROUP BY p.barcode ORDER BY chains DESC, n DESC LIMIT 21 OFFSET ?`;
-      const args = [isCode ? +term : match, ...(city ? [city] : []), from];
-      const rows = db.prepare(sql).all(...args);
+      const { list, index } = productIndex();
+      const cands = /^\d{5,14}$/.test(term)
+        ? list.filter((p) => p.barcode === +term.replace(/^0+/, ""))
+        : smartSearch(index, term, (p) => p.chains * 10000 + p.n, 400);
+      if (!cands.length) return { items: [] };
+      const ids = cands.map((p) => p.barcode);
+      const stats = new Map(db.prepare(`
+        SELECT pr.barcode, MIN(pr.price) mn, MAX(pr.price) mx, COUNT(*) n, COUNT(DISTINCT s.chain_id) chains
+        FROM prices pr CROSS JOIN stores s ON s.sid = pr.sid ${city ? "AND s.city = ?" : ""}
+        WHERE pr.barcode IN (${ids.map(() => "?").join(",")}) GROUP BY pr.barcode`).all(...(city ? [city] : []), ...ids).map((r) => [r.barcode, r]));
+      const found = cands.filter((p) => stats.has(p.barcode));
       return {
-        items: rows.slice(0, 20).map((r) => ({ id: String(r.barcode), barcode: String(r.barcode), name: r.name, manufacturer: r.manufacturer, image: "", priceMin: r.mn, priceMax: r.mx, stores: r.n, chains: r.chains })),
-        nextFrom: rows.length > 20 ? from + 20 : null,
+        items: found.slice(from, from + 20).map((p) => {
+          const r = stats.get(p.barcode);
+          return { id: String(p.barcode), barcode: String(p.barcode), name: p.name, manufacturer: p.manufacturer, image: imageUrl(images[p.barcode]?.u), priceMin: r.mn, priceMax: r.mx, stores: r.n, chains: r.chains };
+        }),
+        nextFrom: found.length > from + 20 ? from + 20 : null,
       };
     });
   },
