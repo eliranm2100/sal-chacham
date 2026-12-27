@@ -1,0 +1,11 @@
+{
+  "name": "sal-chacham",
+  "version": "2.0.0",
+  "description": "סל חכם - השוואת מחירים בסופר מקבצי שקיפות המחירים הרשמיים",
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --no-warnings server.mjs",
+    "update": "node --no-warnings ingest.mjs"
+  }
+}
