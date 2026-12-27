@@ -66,15 +66,19 @@ export function tokenize(text) {
 // מילה עברית יכולה להופיע עם תחילית (ה/ו/ב/ל/מ/ש/כ): "למהדרין" → "מהדרין"
 const stems = (w) => /^[והבלמשכ][א-ת]{3,}$/.test(w) ? [w, w.slice(1)] : [w];
 
-export function buildIndex(items, textOf) {
+// textOf = השם הראשי + יצרן; aliasOf = שמות שרשתות אחרות נותנות למוצר.
+// מילה שמופיעה רק בשם חלופי מסומנת ב-^ ומקבלת משקל נמוך יותר (כדי ש"שלב 2" לא יעדיף שלב 3 בגלל שם של רשת אחרת)
+export function buildIndex(items, textOf, aliasOf = null) {
   const df = new Map();
+  const add = (words, w, mark = "") => { for (const s of stems(w)) { words.add(mark + s); if (skelOk(s)) words.add(mark + "~" + skel(s)); } };
   const docs = items.map((item) => {
     const words = new Set();
-    for (const w of tokenize(textOf(item))) for (const s of stems(w)) { words.add(s); if (skelOk(s)) words.add("~" + skel(s)); }
+    for (const w of tokenize(textOf(item))) add(words, w);
+    if (aliasOf) for (const w of tokenize(aliasOf(item))) if (!words.has(w)) add(words, w, "^");
     for (const w of words) df.set(w, (df.get(w) || 0) + 1);
     return { item, words };
   });
-  const vocab = [...df.keys()].filter((w) => w[0] !== "~").sort();
+  const vocab = [...df.keys()].filter((w) => w[0] !== "~" && w[0] !== "^").sort();
   return { docs, df, n: items.length, vocab };
 }
 
@@ -115,6 +119,9 @@ export function search(index, query, popularity = () => 0, limit = 200) {
       if (t.alts.some((a) => d.words.has(a))) m = 1;
       if (!m && t.pre) { for (const x of d.words) if (t.pre.has(x)) { m = 0.9; break; } }
       if (!m && t.sk.some((s) => d.words.has(s))) m = 0.75;
+      // התאמות בשמות החלופיים בלבד
+      if (!m && t.alts.some((a) => d.words.has("^" + a))) m = 0.55;
+      if (!m && t.sk.some((s) => d.words.has("^" + s))) m = 0.45;
       if (m) { score += m * weight(t); hits++; }
     }
     let bonus = 0;

@@ -1,5 +1,3 @@
-import { buildIndex, search } from "./smart.js";
-
 // ---------- helpers ----------
 const $ = (s, el = document) => el.querySelector(s);
 const app = $("#app");
@@ -33,22 +31,16 @@ const getJSON = (name) => {
   }
   return fileCache.get(name);
 };
-const IMG_BASE = "https://images.openfoodfacts.org/images/products/";
-// [ברקוד, שם, יצרן, סניפים, רשתות, מינ', מקס', שמות נוספים, תמונה]
-const unpack = (j) => j.p.map((r) => [r[0], r[1], j.m[r[2]], r[3], r[4], r[5], r[6], r[7] || "", r[8] ? (r[8].startsWith("http") ? r[8] : IMG_BASE + r[8]) : ""]);
-const textOf = (p) => `${p[1]} ${p[2]} ${p[7]}`;
-// מוצרים נפוצים נטענים ראשונים; השאר (מוצרים שנמכרים ב-1–5 סניפים) נטענים ברקע ומצטרפים לאינדקס כשמוכנים
-let mainList = null, fullList = null, mainIdx = null, fullIdx = null, restReady = false;
-async function products({ all = false } = {}) {
-  mainList ??= getJSON("products.json").then(unpack);
-  fullList ??= Promise.all([mainList, getJSON("products-rest.json").then(unpack)]).then(([a, b]) => a.concat(b));
-  return all ? fullList : mainList;
-}
-async function smartIndex({ all = false } = {}) {
-  mainIdx ??= products().then((l) => buildIndex(l, textOf));
-  fullIdx ??= products({ all: true }).then((l) => buildIndex(l, textOf)).then((ix) => { restReady = true; return ix; });
-  if (all || restReady) return fullIdx;
-  return mainIdx;
+// החיפוש החכם רץ ב-Worker ברקע (בניית האינדקס כבדה ולא צריכה לתקוע את הדף)
+let worker = null, reqId = 0;
+const pending = new Map();
+function ask(msg) {
+  if (!worker) {
+    worker = new Worker("search-worker.js", { type: "module" });
+    worker.onmessage = ({ data }) => { const p = pending.get(data.id); pending.delete(data.id); data.error ? p.reject(new Error(data.error)) : p.resolve(data.result); };
+  }
+  const id = ++reqId;
+  return new Promise((resolve, reject) => { pending.set(id, { resolve, reject }); worker.postMessage({ id, ...msg }); });
 }
 async function storesById() {
   const s = await getJSON("stores.json");
@@ -61,15 +53,8 @@ const staticApi = {
   async search({ term = "", from = 0 }) {
     term = term.trim();
     if (!term) return { items: [] };
-    let hits;
-    if (/^\d{5,14}$/.test(term)) {
-      const bc = term.replace(/^0+/, "");
-      hits = (await products({ all: true })).filter((p) => p[0] === bc);
-    } else {
-      // חיפוש חכם: שפה חופשית, כתיב שונה, אנגלית, כל השמות של המוצר בכל הרשתות
-      hits = search(await smartIndex(), term, (p) => p[4] * 10000 + p[3]);
-      if (hits.length < 20 && !restReady) hits = search(await smartIndex({ all: true }), term, (p) => p[4] * 10000 + p[3]);
-    }
+    // חיפוש חכם: שפה חופשית, כתיב שונה, אנגלית, כל השמות של המוצר בכל הרשתות
+    const hits = await ask({ op: "search", term });
     from = +from;
     return {
       items: hits.slice(from, from + 20).map((p) => ({ id: p[0], barcode: p[0], name: p[1], manufacturer: p[2], image: p[8], stores: p[3], chains: p[4], priceMin: p[5], priceMax: p[6] })),
@@ -82,7 +67,7 @@ const staticApi = {
     let lo = 0, hi = buckets.length - 1;
     while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (+buckets[mid] <= bc) lo = mid; else hi = mid - 1; }
     const b = await getJSON(`p/${lo}.json`);
-    const meta = (await products({ all: true })).find((p) => p[0] === String(bc));
+    const meta = state.meta[String(bc)] ? null : await ask({ op: "lookup", barcode: String(bc) });
     const stores = [];
     for (const [sid, price, si] of b.items[bc] || []) {
       const s = st.byId.get(sid);
@@ -666,4 +651,4 @@ renderCartCount();
 renderDrawer();
 route();
 // במצב סטטי טוענים את אינדקס החיפוש ברקע, כדי שהחיפוש הראשון יהיה מיידי
-if (window.SAL_STATIC) setTimeout(() => smartIndex().then(() => smartIndex({ all: true })).catch(() => {}), 800);
+if (window.SAL_STATIC) setTimeout(() => ask({ op: "search", term: "חלב" }).catch(() => {}), 500);

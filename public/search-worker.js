@@ -1,0 +1,33 @@
+// בניית אינדקס החיפוש והחיפוש עצמו רצים כאן, ברקע, כדי שהדף לא ייתקע (חשוב בטלפון)
+import { buildIndex, search } from "./smart.js";
+
+const IMG_BASE = "https://images.openfoodfacts.org/images/products/";
+// [ברקוד, שם, יצרן, סניפים, רשתות, מינ', מקס', שמות נוספים, תמונה]
+const unpack = (j) => j.p.map((r) => [r[0], r[1], j.m[r[2]], r[3], r[4], r[5], r[6], r[7] || "", r[8] ? (r[8].startsWith("http") ? r[8] : IMG_BASE + r[8]) : ""]);
+const textOf = (p) => `${p[1]} ${p[2]}`;
+const aliasOf = (p) => p[7];
+const getJSON = (n) => fetch(`data/${n}`).then((r) => { if (!r.ok) throw new Error("שגיאה בטעינת הנתונים"); return r.json(); });
+
+// מוצרים נפוצים קודם; השאר מצטרפים כשמוכנים
+const mainList = getJSON("products.json").then(unpack);
+const mainIdx = mainList.then((l) => buildIndex(l, textOf, aliasOf));
+let fullReady = null;
+const fullList = Promise.all([mainList, getJSON("products-rest.json").then(unpack)]).then(([a, b]) => a.concat(b));
+const fullIdx = mainIdx.then(() => fullList).then((l) => buildIndex(l, textOf, aliasOf)).then((ix) => (fullReady = ix));
+const pop = (p) => p[4] * 10000 + p[3];
+
+self.onmessage = async ({ data: { id, op, term, barcode } }) => {
+  try {
+    let result;
+    if (op === "lookup") {
+      result = (await fullList).find((p) => p[0] === barcode) || null;
+    } else if (/^\d{5,14}$/.test(term)) {
+      const bc = term.replace(/^0+/, "");
+      result = (await fullList).filter((p) => p[0] === bc);
+    } else {
+      result = search(fullReady || (await mainIdx), term, pop);
+      if (result.length < 20 && !fullReady) result = search(await fullIdx, term, pop);
+    }
+    self.postMessage({ id, result });
+  } catch (e) { self.postMessage({ id, error: e.message }); }
+};

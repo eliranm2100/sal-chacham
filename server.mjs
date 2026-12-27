@@ -48,7 +48,7 @@ function productIndex() {
     const list = db.prepare(`SELECT p.barcode, p.name, p.manufacturer, COUNT(*) n, COUNT(DISTINCT s.chain_id) chains
       FROM products p JOIN prices pr ON pr.barcode = p.barcode JOIN stores s ON s.sid = pr.sid GROUP BY p.barcode`).all();
     for (const p of list) p.alias = (alt.get(p.barcode) || []).join(" ");
-    pIndex = { list, index: buildIndex(list, (p) => `${p.name} ${p.manufacturer} ${p.alias}`) };
+    pIndex = { list, index: buildIndex(list, (p) => `${p.name} ${p.manufacturer}`, (p) => p.alias) };
   }
   return pIndex;
 }

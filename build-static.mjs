@@ -64,7 +64,7 @@ const aliasesOf = (bc, main) => {
   const have = new Set(String(main).split(/\s+/));
   const extra = new Set();
   for (const n of altNames.get(bc) || []) for (const w of n.split(/\s+/)) if (w && !have.has(w)) extra.add(w);
-  return [...extra].join(" ").slice(0, 160);
+  return [...extra].join(" ").slice(0, 70);
 };
 const images = await loadImages();
 
