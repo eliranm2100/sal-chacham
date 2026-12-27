@@ -41,6 +41,16 @@ jobs:
 
       - name: שאיבת מחירים מכל הרשתות
         run: node --no-warnings ingest.mjs
+        env:
+          ISRAEL: skip
+
+      # רשתות שחוסמות גישה מחו"ל נשאבות במחשב הביתי ומועלות כקובץ לשחרור local-data
+      - name: מיזוג הרשתות מהמחשב הביתי
+        run: |
+          gh release download local-data -p local-chains.db.gz -D data --clobber -R ${{ github.repository }} || true
+          node --no-warnings import-local.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: שמירת מסד הנתונים
         if: always()
