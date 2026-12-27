@@ -1,0 +1,60 @@
+# עדכון מחירים כל שעה ופרסום האתר ב-GitHub Pages
+name: עדכון מחירים
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: update-prices
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # מסד הנתונים נשמר בין ריצות, כך שכל ריצה מורידה רק קבצים חדשים
+      - name: שחזור מסד הנתונים
+        uses: actions/cache/restore@v4
+        with:
+          path: data
+          key: sal-db-${{ github.run_id }}
+          restore-keys: sal-db-
+
+      - name: שאיבת מחירים מכל הרשתות
+        run: node --no-warnings ingest.mjs
+
+      - name: שמירת מסד הנתונים
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data
+          key: sal-db-${{ github.run_id }}
+
+      - name: בניית האתר
+        run: node --no-warnings build-static.mjs
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@v4
