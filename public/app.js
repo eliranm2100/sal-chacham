@@ -1089,11 +1089,15 @@ function computeStores() {
   // מוצר שחסר בסניף: המוצר הדומה הראשון שכן יש בו
   if (bOpts.subs) for (const st of stores.values()) for (const item of state.basket) {
     if (st.lines[item.id]) continue;
+    const me = basketData?.[item.id]?.per > 0 ? basketData[item.id] : state.meta[item.id];
     for (const sub of basketSubs[item.id] || []) {
       const s = sub.byKey.get(st.key);
       if (!s) continue;
-      const u = unitPrice(s, item.qty);
-      st.lines[item.id] = { unit: u, total: u * item.qty, sale: s.sale && u < s.price, sub: sub.p };
+      // תחליף בגודל אחר מחושב לפי אותה כמות כמו המוצר המקורי (מרשמלו 100 גרם במקום 180 גרם = המחיר ל-180 גרם),
+      // אחרת תחליף קטן וזול "מוריד" את מחיר הסל בלי שהוא באמת זול יותר
+      const k = me?.per > 0 && sub.p.per > 0 && sub.p.unit === me.unit ? me.per / sub.p.per : 1;
+      const u = unitPrice(s, item.qty) * k;
+      st.lines[item.id] = { unit: u, total: u * item.qty, sale: s.sale && u < s.price * k, sub: sub.p, scaled: Math.abs(k - 1) > 0.02 };
       st.total += u * item.qty; st.have++; st.subs++;
       break;
     }
@@ -1207,7 +1211,7 @@ function renderBasketResults(animate) {
       try { paidMap = JSON.parse(sessionStorage.getItem("receiptPaidMap") || "null"); } catch {}
       if (!paidMap || !list.length) return "";
       const cmp = list.slice(0, 60).map((s) => {
-        const ids = Object.keys(s.lines).filter((id) => paidMap[id] != null);
+        const ids = Object.keys(s.lines).filter((id) => paidMap[id] != null && !s.lines[id].sub);
         return { s, n: ids.length, paid: ids.reduce((a, id) => a + paidMap[id], 0), cost: ids.reduce((a, id) => a + s.lines[id].total, 0) };
       }).filter((c) => c.n >= Math.max(1, Math.ceil(Object.keys(paidMap).length * 0.6)));
       const top = cmp.sort((a, b) => (b.paid - b.cost) - (a.paid - a.cost))[0];
@@ -1222,7 +1226,11 @@ function renderBasketResults(animate) {
       const total = Object.values(paidMap).reduce((a, b) => a + b, 0);
       if (!top) return "";
       const diff = top.paid - top.cost;
-      return `<div class="save-banner fade-up" style="${anim}"><div class="big">🧾</div><div>בקבלה שילמתם <b>${ils(total)}</b> על ${Object.keys(paidMap).length} מוצרים.<br>
+      // למה המקום הראשון ניצח: כמה עולים אצלו בדיוק אותם מוצרים, וכמה מוצרים הוחלפו או חושבו לפי מחיר ממוצע
+      const b0 = list[0], ex = Object.keys(b0.lines).filter((id) => paidMap[id] != null && !b0.lines[id].sub);
+      const exPaid = ex.reduce((a, id) => a + paidMap[id], 0), exCost = ex.reduce((a, id) => a + b0.lines[id].total, 0);
+      const why = `<br><span class="muted">במקום הראשון (${esc(b0.chain)}): ${ex.length} מוצרים זהים לקבלה עולים שם ${ils(exCost)}, ושילמתם עליהם ${ils(exPaid)}.${b0.subs ? ` ${b0.subs} מוצרים הוחלפו במוצר דומה` : ""}${b0.missing ? `${b0.subs ? " ו-" : " "}${b0.missing} חסרים חושבו לפי המחיר הממוצע באזור` : ""}${b0.subs || b0.missing ? ", ולכן המחיר הכולל שלו הוא הערכה." : ""}</span>`;
+      return `<div class="save-banner fade-up" style="${anim}"><div class="big">🧾</div><div>בקבלה שילמתם <b>${ils(total)}</b> על ${Object.keys(paidMap).length} מוצרים.${why}<br>
         ${diff > 0.5 ? `ב<b>${esc(top.s.chain)}</b> (${esc(top.s.store)}) אותם ${top.n} מוצרים עולים ${ils(top.cost)} במקום ${ils(top.paid)} ששילמתם: <b>חיסכון של ${ils(diff)}</b>.`
           : `שילמתם מחיר טוב! באף סניף באזור אותם מוצרים לא זולים יותר.`}
         ${splitPaid - splitCost > 1 ? `<br><span class="muted">ואם קונים כל מוצר בסניף הזול ביותר באזור: ${ils(splitCost)} במקום ${ils(splitPaid)} (חיסכון של ${ils(splitPaid - splitCost)}).</span>` : ""}</div></div>`;
@@ -1268,7 +1276,7 @@ function renderBasketResults(animate) {
     const i = +row.dataset.row, s = list[i];
     row.insertAdjacentHTML("beforeend", `<div class="store-break">${state.basket.map((b) => {
       const l = s.lines[b.id];
-      if (l?.sub) return `<div class="sb-line subbed"><span>🔁 <b>${esc(l.sub.name)}</b> ×${b.qty} ${l.sale ? "🔥" : ""}<small>במקום: ${esc(b.name)} (לא נמכר בסניף)</small></span><b>${ils(l.total)}</b></div>`;
+      if (l?.sub) return `<div class="sb-line subbed"><span>🔁 <b>${esc(l.sub.name)}</b> ×${b.qty} ${l.sale ? "🔥" : ""}<small>במקום: ${esc(b.name)} (לא נמכר בסניף)${l.scaled ? " · המחיר מחושב לפי אותה כמות כמו המקורי" : ""}</small></span><b>${ils(l.total)}</b></div>`;
       return l ? `<div class="sb-line"><span>${esc(b.name)} ×${b.qty} ${l.sale ? "🔥" : ""}</span><b>${ils(l.total)}</b></div>`
                : `<div class="sb-line miss"><span>❌ ${esc(b.name)}</span><span>חסר בסניף${bOpts.subs ? ", ואין מוצר דומה" : ""}</span></div>`;
     }).join("")}
