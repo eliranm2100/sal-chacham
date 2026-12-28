@@ -73,10 +73,17 @@ export function buildIndex(items, textOf, aliasOf = null) {
   const add = (words, w, mark = "") => { for (const s of stems(w)) { words.add(mark + s); if (skelOk(s)) words.add(mark + "~" + skel(s)); } };
   const docs = items.map((item) => {
     const words = new Set();
-    for (const w of tokenize(textOf(item))) add(words, w);
+    // textOf מחזיר [שם, יצרן] (או מחרוזת אחת)
+    const [name, ...rest] = [].concat(textOf(item));
+    const toks = tokenize(name);
+    for (const w of toks.concat(tokenize(rest.join(" ")))) add(words, w);
     if (aliasOf) for (const w of tokenize(aliasOf(item))) if (!words.has(w)) add(words, w, "^");
     for (const w of words) df.set(w, (df.get(w) || 0) + 1);
-    return { item, words };
+    // שתי המילים הראשונות בשם הן בדרך כלל סוג המוצר ("חלב 3%" מול "שוקולד חלב")
+    const head = new Map();
+    for (const s of stems(toks[1] || "")) head.set(s, 0.5);
+    for (const s of stems(toks[0] || "")) head.set(s, 1);
+    return { item, words, head, len: toks.filter((w) => !/^\d/.test(w)).length };
   });
   const vocab = [...df.keys()].filter((w) => w[0] !== "~" && w[0] !== "^").sort();
   return { docs, df, n: items.length, vocab };
@@ -109,14 +116,17 @@ export function search(index, query, popularity = () => 0, limit = 200) {
   const known = terms.filter((t) => t.alts.some((a) => df.has(a)) || t.sk.some((s) => df.has(s)) || t.pre);
   if (!known.length) return [];
   const concepts = expandConcepts(query);
-  const weight = (t) => idf(t.alts.find((a) => df.has(a)) || t.alts[0]);
+  // מילה נדירה (מותג, שם מוצר) שווה הרבה יותר ממילה נפוצה ("מזון", "על", "גרם")
+  const weight = (t) => idf(t.alts.find((a) => df.has(a)) || t.alts[0]) ** 2;
   const totalW = known.reduce((s, t) => s + weight(t), 0) || 1;
+  const rareDf = Math.max(50, n * 0.0003);
+  const rare = known.length < 4 ? [] : known.filter((t) => !/^\d/.test(t.w) && t.alts.some((a) => df.get(a) <= rareDf));
   const out = [];
   for (const d of docs) {
-    let score = 0, hits = 0;
+    let score = 0, hits = 0, headHits = 0;
     for (const t of known) {
       let m = 0;
-      if (t.alts.some((a) => d.words.has(a))) m = 1;
+      if (t.alts.some((a) => d.words.has(a))) { m = 1; headHits += Math.max(0, ...t.alts.map((a) => d.head.get(a) || 0)); }
       if (!m && t.pre) { for (const x of d.words) if (t.pre.has(x)) { m = 0.9; break; } }
       if (!m && t.sk.some((s) => d.words.has(s))) m = 0.75;
       // התאמות בשמות החלופיים בלבד
@@ -125,12 +135,21 @@ export function search(index, query, popularity = () => 0, limit = 200) {
       if (m) { score += m * weight(t); hits++; }
     }
     let bonus = 0;
-    for (const c of concepts) if (d.words.has(c)) { bonus = 0.35; break; }
+    for (const c of concepts) if (d.words.has(c) || d.words.has("^" + c)) { bonus = 0.35; break; }
     const rel = score / totalW + bonus;
     // שאילתה קצרה: כל המילים חייבות להופיע. שאילתה ארוכה (משפט חופשי): מספיק חלק מהמילים החשובות
     const need = known.length <= 2 ? known.length : Math.ceil(known.length * 0.4);
-    if ((hits >= need && rel >= (known.length <= 2 ? 0.6 : 0.35)) || (bonus && hits >= Math.min(1, known.length))) out.push({ item: d.item, rel });
+    if ((hits >= need && rel >= (known.length <= 2 ? 0.6 : 0.35)) || (bonus && hits >= Math.min(1, known.length))) {
+      // עדיפות לשם שמתחיל במילים שחיפשו, לשם קצר וממוקד, ולמוצר נפוץ
+      const fit = (known.length <= 3 ? 0.15 * (headHits / known.length) : 0) + 0.1 * Math.min(1, hits / Math.max(1, d.len));
+      // במשפט ארוך: מילים נדירות (בדרך כלל מותג, למשל "סימילאק") צריכות להופיע, אחרת המוצר יורד
+      let miss = 1;
+      for (const t of rare) if (!t.alts.some((a) => d.words.has(a) || d.words.has("^" + a))) miss *= 0.8;
+      out.push({ item: d.item, rel: rel * miss + fit, pop: popularity(d.item) });
+    }
   }
-  out.sort((a, b) => b.rel - a.rel || popularity(b.item) - popularity(a.item));
+  const maxPop = out.reduce((m, x) => Math.max(m, x.pop), 0) || 1;
+  for (const x of out) x.rel += 0.35 * Math.sqrt(x.pop / maxPop);
+  out.sort((a, b) => b.rel - a.rel || b.pop - a.pop);
   return out.slice(0, limit).map((x) => x.item);
 }

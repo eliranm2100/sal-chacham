@@ -48,7 +48,7 @@ function productIndex() {
     const list = db.prepare(`SELECT p.barcode, p.name, p.manufacturer, COUNT(*) n, COUNT(DISTINCT s.chain_id) chains
       FROM products p JOIN prices pr ON pr.barcode = p.barcode JOIN stores s ON s.sid = pr.sid GROUP BY p.barcode`).all();
     for (const p of list) p.alias = (alt.get(p.barcode) || []).join(" ");
-    pIndex = { list, index: buildIndex(list, (p) => `${p.name} ${p.manufacturer}`, (p) => p.alias) };
+    pIndex = { list, index: buildIndex(list, (p) => [p.name, p.manufacturer], (p) => p.alias) };
   }
   return pIndex;
 }
@@ -115,6 +115,7 @@ const api = {
       for (const p of db.prepare("SELECT * FROM promos WHERE barcode = ?").all(bc)) (byStore.get(p.sid) || byStore.set(p.sid, []).get(p.sid)).push(p);
       const stores = rows.map((r) => ({
         key: String(r.sid), chain: r.chain, store: r.store, address: [r.address, r.city].filter(Boolean).join(", "),
+        city: r.city,
         price: r.price, sale: bestSale(r.price, byStore.get(r.sid) || []),
         online: ONLINE.test(r.store + " " + r.sub_chain),
       }));

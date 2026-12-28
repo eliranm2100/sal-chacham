@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { openDb } from "./lib/db.mjs";
 import { bestSale } from "./lib/sales.mjs";
 import { loadImages } from "./lib/images.mjs";
+import { bestName, otherNames, sizeInfo } from "./lib/names.mjs";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const OUT = join(HERE, "dist");
@@ -23,18 +24,36 @@ rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, "data", "p"), { recursive: true });
 cpSync(join(HERE, "public"), OUT, { recursive: true });
 // מסמן לאפליקציה שהיא רצה במצב סטטי
-const html = readFileSync(join(OUT, "index.html"), "utf8").replace("<script src=\"app.js\"", "<script>window.SAL_STATIC = true</script>\n  <script src=\"app.js\"");
+// ?v=<גרסה> על כל קובץ קוד, כדי שהדפדפן לא יריץ גרסה ישנה מהמטמון אחרי עדכון
+const V = Date.now().toString(36);
+const html = readFileSync(join(OUT, "index.html"), "utf8")
+  .replace("<script src=\"app.js\"", `<script>window.SAL_STATIC = true</script>\n  <script src="app.js?v=${V}"`)
+  .replace("href=\"styles.css\"", `href="styles.css?v=${V}"`);
 writeFileSync(join(OUT, "index.html"), html);
+for (const f of ["app.js", "search-worker.js"]) {
+  const p = join(OUT, f);
+  writeFileSync(p, readFileSync(p, "utf8").replace("\"./smart.js\"", `"./smart.js?v=${V}"`).replace("\"search-worker.js\"", `"search-worker.js?v=${V}"`));
+}
 writeFileSync(join(OUT, ".nojekyll"), "");
 const put = (name, obj) => writeFileSync(join(OUT, "data", name), JSON.stringify(obj));
 
 // ---------- רשתות וסניפים ----------
 const chains = db.prepare(`SELECT c.chain_id, c.name, c.last_ok, c.last_error, COUNT(s.sid) stores
   FROM chains c LEFT JOIN stores s USING(chain_id) GROUP BY c.chain_id ORDER BY stores DESC`).all();
-const chainIdx = new Map(chains.map((c, i) => [c.chain_id, i]));
+// רשת שמפרסמת תחת כמה מזהים (למשל סיטי מרקט) מוצגת פעם אחת
+const byName = new Map();
+for (const c of chains) {
+  const g = byName.get(c.name) || byName.set(c.name, { name: c.name, stores: 0, last_ok: null, last_error: null }).get(c.name);
+  g.stores += c.stores;
+  if (c.last_ok && (!g.last_ok || c.last_ok > g.last_ok)) g.last_ok = c.last_ok;
+  g.last_error = g.last_error || c.last_error;
+}
+const chainList = [...byName.values()].sort((a, b) => b.stores - a.stores);
+const nameIdx = new Map(chainList.map((c, i) => [c.name, i]));
+const chainIdx = new Map(chains.map((c) => [c.chain_id, nameIdx.get(c.name)]));
 const stores = db.prepare("SELECT sid, chain_id, name, address, city, sub_chain FROM stores").all();
 put("stores.json", {
-  chains: chains.map((c) => c.name),
+  chains: chainList.map((c) => c.name),
   // [sid, אינדקס רשת, שם, כתובת, עיר, אונליין]
   stores: stores.map((s) => [s.sid, chainIdx.get(s.chain_id), s.name, s.address, s.city, ONLINE.test(s.name + " " + s.sub_chain) ? 1 : 0]),
 });
@@ -43,7 +62,7 @@ put("cities.json", db.prepare(`SELECT s.city, COUNT(*) stores, COUNT(DISTINCT s.
   GROUP BY s.city ORDER BY stores DESC`).all().map((c) => [c.city, c.stores, c.chains]));
 
 // ---------- מחירים, לפי סדר ברקוד, בקבצים של ~120KB ----------
-const chainOf = new Map(stores.map((s) => [s.sid, s.chain_id]));
+const chainOf = new Map(stores.map((s) => [s.sid, chainIdx.get(s.chain_id)]));
 const promoIt = db.prepare("SELECT * FROM promos ORDER BY barcode, sid").iterate();
 let promoNext = promoIt.next();
 function promosFor(barcode) {
@@ -60,10 +79,10 @@ function promosFor(barcode) {
 // שמות נוספים של כל מוצר (כל רשת קוראת לו אחרת): רק המילים שלא מופיעות כבר בשם הראשי
 const altNames = new Map();
 for (const r of db.prepare("SELECT barcode, name FROM product_names").iterate()) (altNames.get(r.barcode) || altNames.set(r.barcode, []).get(r.barcode)).push(r.name);
-const aliasesOf = (bc, main) => {
+const aliasesOf = (bc, main, orig) => {
   const have = new Set(String(main).split(/\s+/));
   const extra = new Set();
-  for (const n of altNames.get(bc) || []) for (const w of n.split(/\s+/)) if (w && !have.has(w)) extra.add(w);
+  for (const n of [orig, ...(altNames.get(bc) || [])]) for (const w of String(n).split(/\s+/)) if (w && !have.has(w)) extra.add(w);
   return [...extra].join(" ").slice(0, 70);
 };
 const images = await loadImages();
@@ -76,8 +95,9 @@ const flush = () => {
   writeFileSync(join(OUT, "data", "p", `${buckets.length - 1}.json`), JSON.stringify(bucket));
   bucket = null; size = 0;
 };
-function emit(barcode, rows) {
-  if (!bucket) { bucket = { sales: [], items: {} }; buckets.push(barcode); }
+function emit(barcode, rows, names) {
+  if (!bucket) { bucket = { sales: [], items: {}, names: {} }; buckets.push(barcode); }
+  if (names.length) bucket.names[barcode] = names;
   const promos = promosFor(barcode);
   const saleIdx = new Map();
   const list = rows.map((r) => {
@@ -93,18 +113,27 @@ function emit(barcode, rows) {
   if (size >= BUCKET_BYTES) flush();
 }
 
-const prodInfo = db.prepare("SELECT barcode, name, manufacturer FROM products ORDER BY barcode").iterate();
+const prodInfo = db.prepare("SELECT barcode, name, manufacturer, quantity, unit_qty, unit_measure, weighted FROM products ORDER BY barcode").iterate();
 let info = prodInfo.next();
 let cur = null, rows = [];
 const finish = () => {
   if (cur == null || !rows.length) return;
   while (!info.done && info.value.barcode < cur) info = prodInfo.next();
   const p = !info.done && info.value.barcode === cur ? info.value : { name: "", manufacturer: "" };
-  const prices = rows.map((r) => r.price);
-  const nChains = new Set(rows.map((r) => chainOf.get(r.sid))).size;
-  // [ברקוד, שם, יצרן, מספר סניפים, מספר רשתות, מחיר מינימלי, מחיר מקסימלי, שמות נוספים, תמונה]
-  products.push([String(cur), p.name, p.manufacturer, rows.length, nChains, Math.min(...prices), Math.max(...prices), aliasesOf(cur, p.name), images[cur]?.u || ""]);
-  emit(cur, rows);
+  let min = Infinity, max = -Infinity, cheap = 0, mask = 0;
+  const seen = new Set();
+  for (const r of rows) {
+    const c = chainOf.get(r.sid);
+    if (!seen.has(c)) { seen.add(c); mask += 2 ** c; }
+    if (r.price < min) { min = r.price; cheap = c; }
+    if (r.price > max) max = r.price;
+  }
+  const alts = altNames.get(cur) || [];
+  const name = bestName(p.name, alts);
+  const [size, per, unit] = sizeInfo(p.quantity, p.unit_qty, p.unit_measure, p.weighted);
+  // [ברקוד, שם, יצרן, סניפים, רשתות, מינ', מקס', שמות נוספים, תמונה, הרשת הכי זולה, מסכת רשתות, גודל, מחלק ליחידת מידה, סוג יחידה]
+  products.push([String(cur), name, p.manufacturer, rows.length, seen.size, min, max, aliasesOf(cur, name, p.name), images[cur]?.u || "", cheap, mask, size, per ? +per.toFixed(3) : 0, unit]);
+  emit(cur, rows, otherNames(name, [p.name, ...alts]));
 };
 for (const r of db.prepare("SELECT barcode, sid, price FROM prices ORDER BY barcode").iterate()) {
   if (r.barcode !== cur) { finish(); cur = r.barcode; rows = []; }
@@ -117,13 +146,13 @@ flush();
 products.sort((a, b) => b[4] - a[4] || b[3] - a[3]);
 const makers = [...new Set(products.map((p) => p[2]))];
 const makerIdx = new Map(makers.map((m, i) => [m, i]));
-const pack = (list) => ({ m: makers, p: list.map((p) => [p[0], p[1], makerIdx.get(p[2]), p[3], p[4], p[5], p[6], p[7], p[8]]) });
+const pack = (list) => ({ m: makers, c: chainList.map((c) => c.name), p: list.map((p) => [p[0], p[1], makerIdx.get(p[2]), ...p.slice(3)]) });
 put("products.json", pack(products.filter((p) => p[3] >= 6)));
 put("products-rest.json", pack(products.filter((p) => p[3] < 6)));
 put("buckets.json", buckets.map(String));
 put("meta.json", {
   lastUpdate: db.prepare("SELECT v FROM meta WHERE k = 'last_ingest'").get()?.v || null,
-  chains: chains.map((c) => ({ name: c.name, stores: c.stores, last_ok: c.last_ok, last_error: c.last_error })),
+  chains: chainList,
   products: products.length,
   prices: nPrices,
 });

@@ -13,6 +13,15 @@ const img = (src, cls = "s-img", name = "") => src
   ? `<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-ph="${emojiFor(name)}" onerror="this.outerHTML='<div class=&quot;'+this.className+' ph&quot;>'+this.dataset.ph+'</div>'">`
   : `<div class="${cls} ph">${emojiFor(name)}</div>`;
 
+// תגית רשת: צבע קבוע לכל רשת (לפי השם) וראשי תיבות, כדי שיהיה קל לזהות במבט
+const hue = (name = "") => { let h = 7; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+const initials = (n = "") => n.replace(/\(.*?\)/g, "").replace(/[^֐-׿a-zA-Z0-9 ]/g, " ").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("");
+const chainTag = (name, cls = "") => `<span class="ctag ${cls}" style="--h:${hue(name)}"><i>${esc(initials(name))}</i><span>${esc(name)}</span></span>`;
+const chainTags = (list = [], max = 4) => list.slice(0, max).map((c) => chainTag(c, "sm")).join("") + (list.length > max ? `<span class="ctag sm more">+${list.length - max}</span>` : "");
+const UNIT = ["ל-100 גרם", 'ל-100 מ"ל', "ליחידה", 'לק"ג'];
+const perUnit = (price, p) => (p?.per ? `${ils(price / p.per)} ${UNIT[p.unit]}` : "");
+const scopeLabel = () => (state.loc ? state.loc.label : "כל הארץ");
+
 async function api(path, params = {}) {
   if (window.SAL_STATIC) return staticApi[path](params);
   const r = await fetch(`api/${path}?` + new URLSearchParams(params));
@@ -50,16 +59,14 @@ async function storesById() {
 const staticApi = {
   status: () => getJSON("meta.json"),
   async cities() { return (await getJSON("cities.json")).map(([city, stores, chains]) => ({ city, stores, chains })); },
-  async search({ term = "", from = 0 }) {
+  async search({ term = "", from = 0, all }) {
     term = term.trim();
     if (!term) return { items: [] };
     // חיפוש חכם: שפה חופשית, כתיב שונה, אנגלית, כל השמות של המוצר בכל הרשתות
-    const hits = await ask({ op: "search", term });
+    const hits = await ask({ op: "search", term, limit: all ? 1000 : 200 });
     from = +from;
-    return {
-      items: hits.slice(from, from + 20).map((p) => ({ id: p[0], barcode: p[0], name: p[1], manufacturer: p[2], image: p[8], stores: p[3], chains: p[4], priceMin: p[5], priceMax: p[6] })),
-      nextFrom: hits.length > from + 20 ? from + 20 : null,
-    };
+    const page = all ? hits : hits.slice(from, from + 20);
+    return { items: page.map(fromRow), nextFrom: !all && hits.length > from + 20 ? from + 20 : null, total: hits.length };
   },
   async prices({ id, city }) {
     const [buckets, st] = await Promise.all([getJSON("buckets.json"), storesById()]);
@@ -67,21 +74,24 @@ const staticApi = {
     let lo = 0, hi = buckets.length - 1;
     while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (+buckets[mid] <= bc) lo = mid; else hi = mid - 1; }
     const b = await getJSON(`p/${lo}.json`);
-    const meta = state.meta[String(bc)] ? null : await ask({ op: "lookup", barcode: String(bc) });
+    const meta = state.meta[String(bc)]?.v === 2 ? null : await ask({ op: "lookup", barcode: String(bc) }).then((r) => r && fromRow(r));
     const stores = [];
     for (const [sid, price, si] of b.items[bc] || []) {
       const s = st.byId.get(sid);
       if (!s || (city && s[4] !== city)) continue;
       const sale = si != null ? b.sales[si] : null;
       stores.push({
-        key: String(sid), chain: st.chains[s[1]], store: s[2], address: [s[3], s[4]].filter(Boolean).join(", "),
+        key: String(sid), chain: st.chains[s[1]], store: s[2], address: [s[3], s[4]].filter(Boolean).join(", "), city: s[4],
         price, online: !!s[5],
         sale: sale ? { price: sale[0], minQty: sale[1], desc: sale[2], club: !!sale[3] } : null,
       });
     }
-    return { id: String(bc), name: meta?.[1] || "", manufacturer: meta?.[2] || "", image: meta?.[8] || "", stores };
+    return { ...(meta || {}), id: String(bc), stores, names: b.names?.[bc] || [] };
   },
 };
+// שורה מהאינדקס (ראו search-worker.js) → אובייקט מוצר
+const fromRow = (p) => ({ v: 2, id: p[0], barcode: p[0], name: p[1], manufacturer: p[2], stores: p[3], chains: p[4], priceMin: p[5], priceMax: p[6], image: p[8],
+  cheapChain: p[9] || "", chainList: p[10] || [], size: p[11] || "", per: p[12] || 0, unit: p[13] || 0 });
 const locParams = () => state.loc ? { city: state.loc.city } : {};
 
 function toast(msg) {
@@ -126,7 +136,8 @@ function getPrices(id) {
 }
 
 function remember(p) {
-  state.meta[p.id] = { id: p.id, name: p.name, image: p.image, manufacturer: p.manufacturer, barcode: p.barcode, priceMin: p.priceMin, priceMax: p.priceMax };
+  const { v, id, name, image, manufacturer, barcode, priceMin, priceMax, stores, chains, cheapChain, chainList, size, per, unit } = p;
+  state.meta[p.id] = { v, id, name, image, manufacturer, barcode, priceMin, priceMax, stores, chains, cheapChain, chainList, size, per, unit };
   const keys = Object.keys(state.meta);
   if (keys.length > 300) delete state.meta[keys[0]];
   save("meta", state.meta);
@@ -137,8 +148,7 @@ const unitPrice = (s, qty = 1) => (s.sale && qty >= s.sale.minQty ? s.sale.price
 
 // ---------- location ----------
 function renderLoc() {
-  $("#locLabel").textContent = state.loc ? state.loc.label : "בחרו עיר";
-  $("#locBtn").classList.toggle("pulse", !state.loc);
+  $("#locLabel").textContent = scopeLabel();
 }
 
 function openLoc() {
@@ -154,17 +164,19 @@ function setupLoc() {
   const inp = $("#locInput"), box = $("#locSuggest");
   let items = [], active = -1;
   const pick = (it) => {
-    state.loc = it;
-    save("loc2", it);
+    state.loc = it.all ? null : it;
+    save("loc2", state.loc);
+    save("locAsked", true);
     renderLoc();
     $("#locModal").close();
-    toast(`📍 מציג מחירים ב${it.label}`);
+    toast(it.all ? "🌍 מציג מחירים בכל הארץ" : `📍 מציג מחירים ב${it.label}`);
     route();
   };
+  const ALL = { all: true, label: "כל הארץ", city: "" };
   let all = null;
   const draw = () => {
     box.innerHTML = items.length
-      ? items.map((it, i) => `<button type="button" class="loc-item ${i === active ? "active" : ""}" data-i="${i}" style="--i:${Math.min(i, 12)}"><b>${esc(it.label)}</b> <span class="muted" style="font-size:13px">· ${it.stores} סניפים · ${it.chains} רשתות</span></button>`).join("")
+      ? items.map((it, i) => `<button type="button" class="loc-item ${i === active ? "active" : ""}" data-i="${i}" style="--i:${Math.min(i, 12)}"><b>${it.all ? "🌍 " : ""}${esc(it.label)}</b> <span class="muted" style="font-size:13px">${it.all ? "· כל הסניפים של כל הרשתות" : `· ${it.stores} סניפים · ${it.chains} רשתות`}</span></button>`).join("")
       : `<div class="s-empty">לא מצאנו סניפים בעיר הזו. נסו עיר אחרת.</div>`;
     box.classList.add("open");
   };
@@ -172,7 +184,7 @@ function setupLoc() {
   const filter = async () => {
     try { all = all || (await api("cities")).map((c) => ({ label: c.city, city: c.city, stores: c.stores, chains: c.chains })); } catch (e) { return toast(e.message); }
     const t = norm(inp.value.trim());
-    items = (t ? all.filter((c) => norm(c.city).includes(t)).sort((a, b) => norm(b.city).startsWith(t) - norm(a.city).startsWith(t)) : all).slice(0, 40);
+    items = t ? all.filter((c) => norm(c.city).includes(t)).sort((a, b) => norm(b.city).startsWith(t) - norm(a.city).startsWith(t)).slice(0, 40) : [ALL, ...all.slice(0, 40)];
     active = items.length ? 0 : -1;
     draw();
   };
@@ -296,12 +308,12 @@ function setupDrawer() {
 // ---------- search component ----------
 const QUICK = ["חלב 3%", "לחם אחיד", "ביצים L", "במבה", "קוטג'", "קפה נמס", "שמן קנולה", "פסטה", "אורז", "נייר טואלט"];
 
-function searchHTML(big) {
+function searchHTML(big, value = "") {
   return `
   <div class="search" id="search">
     <div class="search-box">
       <svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.38A8 8 0 1 1 10 2Zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z"/></svg>
-      <input id="q" type="search" autocomplete="off" placeholder="${big ? "מה קונים היום? למשל: חלב, במבה, קפה…" : "חיפוש מוצר נוסף…"}" aria-label="חיפוש מוצר">
+      <input id="q" type="search" autocomplete="off" value="${esc(value)}" placeholder="${big ? "מה קונים היום? אפשר לכתוב חופשי, שם, מותג או ברקוד" : "חיפוש מוצר נוסף…"}" aria-label="חיפוש מוצר">
       <button class="search-go" id="qGo">חיפוש</button>
     </div>
     <div class="suggest" id="qSuggest"></div>
@@ -311,19 +323,24 @@ function searchHTML(big) {
 function setupSearch() {
   const inp = $("#q"), box = $("#qSuggest");
   if (!inp) return;
-  let items = [], active = -1, nextFrom = null, term = "", seq = 0;
+  let items = [], active = -1, moved = false, nextFrom = null, total = 0, term = "", seq = 0;
 
   const draw = () => {
-    if (!items.length) { box.innerHTML = `<div class="s-empty">לא מצאנו מוצרים עבור "${esc(term)}" 🤔</div>`; box.classList.add("open"); return; }
+    if (!items.length) { box.innerHTML = `<div class="s-empty">לא מצאנו מוצרים עבור "${esc(term)}" 🤔<br><small>נסו מילה אחרת, שם מותג או ברקוד</small></div>`; box.classList.add("open"); return; }
     box.innerHTML = items.map((p, i) => `
       <div class="s-item ${i === active ? "active" : ""}" data-i="${i}" style="--i:${i % 12}" role="button" tabindex="-1">
         ${img(p.image, "s-img", p.name)}
-        <div class="s-main"><div class="s-name">${esc(p.name)}</div><div class="s-sub">${esc([p.manufacturer, p.chains ? `${p.chains} רשתות · ${p.stores} סניפים` : p.barcode].filter(Boolean).join(" · "))}</div></div>
-        <div class="s-price">${p.priceMin != null ? (p.priceMin === p.priceMax ? ils(p.priceMin) : `${ils(p.priceMin)}<small>עד ${ils(p.priceMax)}</small>`) : ""}</div>
+        <div class="s-main">
+          <div class="s-name">${esc(p.name)}</div>
+          <div class="s-sub">${esc([p.size, p.manufacturer].filter(Boolean).join(" · ") || p.barcode)}</div>
+          ${p.chainList?.length ? `<div class="s-chains">${chainTags(p.chainList, 3)}</div>` : p.chains ? `<div class="s-sub">${p.chains} רשתות · ${p.stores} סניפים</div>` : ""}
+        </div>
+        <div class="s-price">${p.priceMin != null ? `<small>החל מ-</small>${ils(p.priceMin)}${p.cheapChain ? `<small>ב${esc(p.cheapChain)}</small>` : ""}` : ""}</div>
         <button class="s-add" data-add="${i}" title="הוספה לסל" aria-label="הוספה לסל">＋</button>
-      </div>`).join("") + (nextFrom != null ? `<button class="s-more" id="sMore">עוד תוצאות ↓</button>` : "");
+      </div>`).join("") + `<button class="s-more" id="sAll">הצגת כל ${total > items.length ? total : ""} התוצאות ←</button>`;
     box.classList.add("open");
   };
+  const showAll = () => { if (inp.value.trim().length >= 2) { box.classList.remove("open"); location.hash = "#/s/" + encodeURIComponent(inp.value.trim()); } };
 
   const run = async (more = false) => {
     term = inp.value.trim();
@@ -333,9 +350,10 @@ function setupSearch() {
     try {
       const r = await api("search", { term, from: more ? nextFrom : 0, ...locParams() });
       if (my !== seq) return;
-      items = more ? items.concat(r.items) : r.items;
+      items = (more ? items.concat(r.items) : r.items).slice(0, 8);
       nextFrom = r.nextFrom;
-      active = more ? active : (items.length ? 0 : -1);
+      total = r.total || (r.nextFrom ? 0 : items.length);
+      active = -1; moved = false;
       draw();
     } catch (e) { box.innerHTML = `<div class="s-empty">${esc(e.message)}</div>`; }
   };
@@ -349,26 +367,28 @@ function setupSearch() {
   inp.addEventListener("input", debounce(() => run(), 260));
   inp.addEventListener("focus", () => { if (items.length && inp.value.trim() === term) box.classList.add("open"); });
   inp.addEventListener("keydown", (e) => {
-    if (!items.length) { if (e.key === "Enter") run(); return; }
+    // Enter: כל התוצאות, אלא אם בחרו מוצר עם החצים
+    if (e.key === "Enter") { e.preventDefault(); return moved && items[active] ? open(items[active]) : showAll(); }
+    if (!items.length) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
+      moved = true;
       active = (active + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
       draw();
       box.querySelector(".s-item.active")?.scrollIntoView({ block: "nearest" });
     }
-    if (e.key === "Enter") { e.preventDefault(); if (items[active]) open(items[active]); }
     if (e.key === "Escape") box.classList.remove("open");
   });
-  $("#qGo").addEventListener("click", () => run());
+  $("#qGo").addEventListener("click", showAll);
   box.addEventListener("click", (e) => {
-    if (e.target.closest("#sMore")) { e.stopPropagation(); return run(true); }
+    if (e.target.closest("#sAll")) { e.stopPropagation(); return showAll(); }
     const add = e.target.closest("[data-add]");
     if (add) { e.stopPropagation(); return addToBasket(items[+add.dataset.add], 1, add); }
     const it = e.target.closest("[data-i]");
     if (it) open(items[+it.dataset.i]);
   });
 
-  document.querySelectorAll("[data-quick]").forEach((b) => b.addEventListener("click", () => { inp.value = b.dataset.quick; inp.focus(); run(); }));
+  document.querySelectorAll("[data-quick]").forEach((b) => b.addEventListener("click", () => { inp.value = b.dataset.quick; showAll(); }));
 }
 
 // ---------- views ----------
@@ -387,103 +407,252 @@ function viewHome() {
       <div class="how-card" style="--i:3"><div class="n">🏆</div><h3>יודעים לאן ללכת</h3><p>דירוג של הסופרים לפי מחיר הסל כולו.</p></div>
     </section>`;
   setupSearch();
-  if (!state.loc) setTimeout(openLoc, 600);
+  if (!state.loc && !load("locAsked", false)) setTimeout(openLoc, 600);
 }
 
-function needLoc() {
-  app.innerHTML = `<div class="empty fade-up"><div class="big">📍</div><h2>קודם נבחר אזור</h2><p>כדי להשוות מחירים צריך לדעת איפה אתם קונים.</p><button class="btn" id="pickLoc">בחירת עיר</button></div>`;
-  $("#pickLoc").addEventListener("click", openLoc);
-}
+// ---------- results page: all the products for a search ----------
+const productCard = (p, i) => `
+  <article class="pcard" data-id="${esc(p.id)}" style="--i:${Math.min(i, 16)}">
+    <div class="pc-top">
+      ${img(p.image, "pc-img", p.name)}
+      ${p.size ? `<span class="pc-size">${esc(p.size)}</span>` : ""}
+    </div>
+    <h3 class="pc-name">${esc(p.name)}</h3>
+    <div class="pc-sub">${esc(p.manufacturer || "")}${p.manufacturer ? " · " : ""}<span dir="ltr">${esc(p.barcode)}</span></div>
+    <div class="pc-chains">${p.chainList?.length ? chainTags(p.chainList, 4) : `<span class="muted">${p.chains} רשתות</span>`}</div>
+    <div class="pc-foot">
+      <div class="pc-prices">
+        ${p.cheapChain ? `<div class="pc-from">הכי זול ב<b>${esc(p.cheapChain)}</b></div>` : ""}
+        <div class="pc-price">${ils(p.priceMin)}</div>
+        <div class="pc-range">${p.priceMax > p.priceMin ? `עד ${ils(p.priceMax)} · ` : ""}${p.stores} סניפים</div>
+        ${p.per ? `<div class="pc-unit">${perUnit(p.priceMin, p)}</div>` : ""}
+      </div>
+      <button class="s-add" data-add title="הוספה לסל" aria-label="הוספה לסל">＋</button>
+    </div>
+  </article>`;
 
-async function viewProduct(id) {
-  if (!state.loc) return needLoc();
-  const m = state.meta[id] || { id, name: "" };
-  let qty = 1, chain = "", showAll = false;
+async function viewResults(term) {
   app.innerHTML = `
-    <a class="back" href="#/">→ חזרה לחיפוש</a>
+    <div style="margin:22px 0 18px">${searchHTML(false, term)}</div>
+    <div class="res-head fade-up"><h1>תוצאות עבור "${esc(term)}"</h1><span class="count" id="rCount"></span></div>
+    <div class="res-bar">
+      <div class="filters" id="rChains"></div>
+      <div class="sort" id="rSort">
+        <button class="on" data-s="rel">הכי מתאים</button><button data-s="price">מחיר: מהזול</button><button data-s="pop">הכי נפוץ</button>
+      </div>
+    </div>
+    <div class="pgrid" id="rGrid">${Array.from({ length: 8 }, () => `<div class="pcard sk" style="height:330px"></div>`).join("")}</div>`;
+  setupSearch();
+  let r;
+  try { r = await api("search", { term, all: 1, ...locParams() }); } catch (e) { $("#rGrid").innerHTML = `<div class="card err">${esc(e.message)}</div>`; return; }
+  if (decodeURIComponent(location.hash.slice(4)) !== term) return;
+  let items = r.items, chain = "", sort = "rel", shown = 40;
+  if (!items.length) {
+    $("#rGrid").outerHTML = `<div class="card empty"><div class="big">🤔</div><h3>לא מצאנו מוצרים עבור "${esc(term)}"</h3><p>נסו מילה אחרת, שם מותג או ברקוד.</p></div>`;
+    return;
+  }
+  // הרשתות שמוכרות את המוצרים שנמצאו, לפי כמות
+  const counts = new Map();
+  for (const p of items) for (const c of p.chainList || []) counts.set(c, (counts.get(c) || 0) + 1);
+  const chainsHere = [...counts].sort((a, b) => b[1] - a[1]);
+  $("#rChains").innerHTML = chainsHere.length ? [`<button class="chip on" data-c="">כל הרשתות</button>`, ...chainsHere.map(([c, n]) => `<button class="chip" data-c="${esc(c)}">${chainTag(c, "xs")} <small>${n}</small></button>`)].join("") : "";
+
+  const draw = () => {
+    let list = chain ? items.filter((p) => p.chainList?.includes(chain)) : items.slice();
+    if (sort === "price") list.sort((a, b) => a.priceMin - b.priceMin);
+    if (sort === "pop") list.sort((a, b) => b.chains - a.chains || b.stores - a.stores);
+    $("#rCount").textContent = `${list.length.toLocaleString("he-IL")} מוצרים${r.nextFrom ? "+" : ""}`;
+    $("#rGrid").innerHTML = list.slice(0, shown).map(productCard).join("") +
+      (list.length > shown || r.nextFrom ? `<button class="ghost-btn show-more" id="rMore" style="grid-column:1/-1">עוד מוצרים ↓</button>` : "");
+    $("#rGrid").onclick = async (e) => {
+      if (e.target.closest("#rMore")) {
+        if (list.length > shown) { shown += 40; return draw(); }
+        const more = await api("search", { term, from: r.nextFrom, ...locParams() });
+        items = items.concat(more.items); r.nextFrom = more.nextFrom; shown += 20; return draw();
+      }
+      const card = e.target.closest("[data-id]"); if (!card) return;
+      const p = list.find((x) => x.id === card.dataset.id);
+      if (e.target.closest("[data-add]")) return addToBasket(p, 1, e.target.closest("[data-add]"));
+      remember(p);
+      location.hash = "#/p/" + encodeURIComponent(p.id);
+    };
+  };
+  $("#rChains").onclick = (e) => {
+    const b = e.target.closest("[data-c]"); if (!b) return;
+    chain = b.dataset.c; shown = 40;
+    $("#rChains").querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === b));
+    draw();
+  };
+  $("#rSort").onclick = (e) => {
+    const b = e.target.closest("[data-s]"); if (!b) return;
+    sort = b.dataset.s;
+    $("#rSort").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+    draw();
+  };
+  draw();
+}
+
+// ---------- product page ----------
+async function viewProduct(id) {
+  const m = state.meta[id] || { id, name: "" };
+  let qty = 1, chain = "", showAll = false, sortBy = "price", filterText = "";
+  app.innerHTML = `
+    <a class="back" href="#/" id="backBtn">→ חזרה</a>
     <div style="margin-bottom:18px">${searchHTML(false)}</div>
     <div class="card p-head fade-up">
-      ${img(m.image, "p-img", m.name)}
-      <div>
+      <div class="p-imgwrap">${img(m.image, "p-img", m.name)}</div>
+      <div class="p-info">
+        <div class="p-tags" id="pTags"></div>
         <h1 class="p-title">${esc(m.name) || `<span class="sk" style="display:inline-block;width:60%;height:28px"></span>`}</h1>
-        <div class="p-meta">${esc([m.manufacturer, m.barcode && "ברקוד " + m.barcode].filter(Boolean).join(" · "))}</div>
+        <div class="p-facts" id="pFacts"></div>
+        <div id="pNames"></div>
         <div class="p-actions">
           <div class="stepper" id="pQty"><button data-d="1">＋</button><span>1</span><button data-d="-1">−</button></div>
           <button class="btn" id="pAdd">＋ הוספה לסל</button>
         </div>
       </div>
     </div>
+    <div class="scope fade-up" style="--i:1">מחירים ב: <button class="chip ${state.loc ? "" : "on"}" data-scope="all">🌍 כל הארץ</button><button class="chip ${state.loc ? "on" : ""}" data-scope="city">📍 ${state.loc ? esc(state.loc.label) : "בחירת עיר"}</button></div>
     <div class="stats" id="pStats">${Array.from({ length: 4 }, () => `<div class="stat sk" style="height:84px"></div>`).join("")}</div>
-    <h2 class="section-title">איפה הכי זול <span class="count" id="pCount"></span></h2>
+    <h2 class="section-title">השוואה בין הרשתות <span class="count" id="cCount"></span></h2>
+    <div class="cgrid" id="pChains"></div>
+    <h2 class="section-title" id="storesTitle">כל הסניפים <span class="count" id="pCount"></span></h2>
+    <div class="store-tools">
+      <input class="st-filter" id="pFilter" type="search" placeholder="סינון לפי עיר, רחוב או שם סניף…">
+      <div class="sort" id="pSort"><button class="on" data-s="price">לפי מחיר</button><button data-s="city">לפי עיר</button></div>
+    </div>
     <div class="filters" id="pFilters"></div>
     <div class="rows" id="pRows">${Array.from({ length: 6 }, () => `<div class="sk" style="height:72px;border-radius:18px"></div>`).join("")}</div>`;
   setupSearch();
+  $("#backBtn").addEventListener("click", (e) => { if (history.length > 1) { e.preventDefault(); history.back(); } });
+  app.querySelector(".scope").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-scope]"); if (!b) return;
+    if (b.dataset.scope === "all") { if (state.loc) { state.loc = null; save("loc2", null); renderLoc(); route(); } }
+    else openLoc();
+  });
 
   let data;
   try { data = await getPrices(id); } catch (e) { $("#pRows").innerHTML = `<div class="card err">${esc(e.message)}</div>`; return; }
   if (!location.hash.includes(encodeURIComponent(id))) return;
-  const prod = { ...m, id, name: m.name || data.name, image: m.image || data.image };
-  if (!m.name && data.name) { $(".p-title").textContent = data.name; }
-  if (!m.name && data.name) $(".p-head .p-img").outerHTML = img(data.image, "p-img", data.name);
-  if (data.manufacturer && !m.manufacturer) $(".p-meta").textContent = [data.manufacturer, "ברקוד " + id].join(" · ");
+  const prod = { ...data, ...Object.fromEntries(Object.entries(m).filter(([, v]) => v !== "" && v != null)), id, stores: m.stores ?? data.stores?.length };
+  delete prod.names;
+  if (!m.name && data.name) $(".p-title").textContent = data.name;
+  if (!m.image && data.image) $(".p-imgwrap").innerHTML = img(data.image, "p-img", data.name);
   remember(prod);
+
+  const nChains = new Set(data.stores.map((s) => s.chain)).size;
+  $("#pTags").innerHTML = [prod.size && `<span class="tag">📦 ${esc(prod.size)}</span>`,
+    data.stores.length && `<span class="tag green">נמכר ב-${nChains} רשתות · ${data.stores.length} סניפים${state.loc ? ` ב${esc(state.loc.label)}` : ""}</span>`].filter(Boolean).join("");
+  $("#pFacts").innerHTML = `
+    ${prod.manufacturer ? `<div><span>יצרן / מותג</span><b>${esc(prod.manufacturer)}</b></div>` : ""}
+    <div><span>ברקוד</span><b dir="ltr">${esc(id)}</b> <button class="copy" id="pCopy" title="העתקה">⧉</button></div>
+    ${prod.size ? `<div><span>גודל אריזה</span><b>${esc(prod.size)}</b></div>` : ""}`;
+  $("#pCopy").addEventListener("click", () => navigator.clipboard?.writeText(id).then(() => toast("הברקוד הועתק")));
+  if (data.names?.length) $("#pNames").innerHTML = `<details class="p-names"><summary>איך הרשתות קוראות למוצר (${data.names.length})</summary><ul>${data.names.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></details>`;
 
   $("#pAdd").addEventListener("click", (e) => addToBasket(prod, qty, e.currentTarget));
   $("#pQty").addEventListener("click", (e) => {
     const b = e.target.closest("[data-d]"); if (!b) return;
     qty = Math.max(1, qty + +b.dataset.d);
     $("#pQty span").textContent = qty;
+    first = true;
     draw(false);
   });
 
   if (!data.stores.length) {
     $("#pStats").innerHTML = "";
-    $("#pRows").innerHTML = `<div class="card empty"><div class="big">🔍</div><h3>לא נמצאו מחירים למוצר הזה ב${esc(state.loc.label)}</h3><p>ייתכן שהמוצר לא נמכר בסניפים בעיר הזו. נסו עיר סמוכה או מוצר דומה.</p></div>`;
+    $("#pChains").innerHTML = "";
+    $("#pRows").innerHTML = `<div class="card empty"><div class="big">🔍</div><h3>לא נמצאו מחירים למוצר הזה ב${esc(scopeLabel())}</h3><p>${state.loc ? "ייתכן שהמוצר לא נמכר בסניפים בעיר הזו. נסו &quot;כל הארץ&quot; או עיר סמוכה." : "נסו מוצר דומה."}</p></div>`;
     return;
   }
 
-  const chains = [...new Set(data.stores.map((s) => s.chain))];
-  $("#pFilters").innerHTML = [`<button class="chip on" data-c="">כל הרשתות</button>`, ...chains.map((c) => `<button class="chip" data-c="${esc(c)}">${esc(c)}</button>`)].join("");
-  $("#pFilters").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-c]"); if (!b) return;
-    chain = b.dataset.c; showAll = false;
-    $("#pFilters").querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === b));
+  const setChain = (c) => {
+    chain = c; showAll = false;
+    $("#pFilters").querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x.dataset.c === c));
     draw(true);
+  };
+  const chains = [...new Set(data.stores.map((s) => s.chain))];
+  $("#pFilters").innerHTML = [`<button class="chip on" data-c="">כל הרשתות</button>`, ...chains.map((c) => `<button class="chip" data-c="${esc(c)}">${chainTag(c, "xs")}</button>`)].join("");
+  $("#pFilters").addEventListener("click", (e) => { const b = e.target.closest("[data-c]"); if (b) setChain(b.dataset.c); });
+  $("#pChains").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-chain]"); if (!b) return;
+    setChain(b.dataset.chain);
+    $("#storesTitle").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  $("#pFilter").addEventListener("input", debounce((e) => { filterText = e.target.value.trim(); showAll = false; draw(false); }, 150));
+  $("#pSort").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-s]"); if (!b) return;
+    sortBy = b.dataset.s;
+    $("#pSort").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+    draw(false);
   });
 
+  let first = true;
   const draw = (animate) => {
-    const list = data.stores.filter((s) => !chain || s.chain === chain).map((s) => ({ ...s, unit: unitPrice(s, qty) })).sort((a, b) => a.unit - b.unit);
-    const all = data.stores.map((s) => unitPrice(s, qty));
+    const withUnit = data.stores.map((s) => ({ ...s, unit: unitPrice(s, qty) }));
+    const all = withUnit.map((s) => s.unit);
     const min = Math.min(...all), max = Math.max(...all), avg = all.reduce((a, b) => a + b, 0) / all.length;
-    $("#pStats").innerHTML = `
-      <div class="stat best fade-up"><div class="k">הכי זול${qty > 1 ? ` (×${qty})` : ""}</div><div class="v" data-n="${min * qty}"></div></div>
-      <div class="stat fade-up" style="--i:1"><div class="k">ממוצע</div><div class="v" data-n="${avg * qty}"></div></div>
-      <div class="stat fade-up" style="--i:2"><div class="k">הכי יקר</div><div class="v" data-n="${max * qty}"></div></div>
-      <div class="stat save fade-up" style="--i:3"><div class="k">חיסכון אפשרי</div><div class="v" data-n="${(max - min) * qty}"></div></div>`;
-    $("#pStats").querySelectorAll("[data-n]").forEach((el) => countUp(el, +el.dataset.n, animate ? 900 : 300));
+    if (animate || first) {
+      $("#pStats").innerHTML = `
+        <div class="stat best fade-up"><div class="k">הכי זול${qty > 1 ? ` (×${qty})` : ""}</div><div class="v" data-n="${min * qty}"></div>${prod.per ? `<div class="k">${perUnit(min, prod)}</div>` : ""}</div>
+        <div class="stat fade-up" style="--i:1"><div class="k">ממוצע</div><div class="v" data-n="${avg * qty}"></div></div>
+        <div class="stat fade-up" style="--i:2"><div class="k">הכי יקר</div><div class="v" data-n="${max * qty}"></div></div>
+        <div class="stat save fade-up" style="--i:3"><div class="k">חיסכון אפשרי</div><div class="v" data-n="${(max - min) * qty}"></div></div>`;
+      $("#pStats").querySelectorAll("[data-n]").forEach((el) => countUp(el, +el.dataset.n, animate ? 900 : 300));
+    }
+
+    // per chain: the cheapest store in each chain
+    const byChain = new Map();
+    for (const s of withUnit) {
+      const g = byChain.get(s.chain) || byChain.set(s.chain, { chain: s.chain, min: Infinity, max: 0, n: 0, sale: false, best: null }).get(s.chain);
+      g.n++; g.max = Math.max(g.max, s.unit); g.sale ||= !!s.sale;
+      if (s.unit < g.min) { g.min = s.unit; g.best = s; }
+    }
+    const cl = [...byChain.values()].sort((a, b) => a.min - b.min);
+    const top = cl[cl.length - 1].min;
+    $("#cCount").textContent = `· ${cl.length} רשתות`;
+    if (animate || first) $("#pChains").innerHTML = cl.map((g, i) => `
+      <button class="ccard ${i === 0 ? "win" : ""} ${chain === g.chain ? "sel" : ""}" data-chain="${esc(g.chain)}" style="--i:${Math.min(i, 14)}">
+        <div class="cc-head">${chainTag(g.chain)}${i === 0 ? `<span class="crown">👑 הכי זול</span>` : `<span class="cc-diff">+${ils((g.min - cl[0].min) * qty)}</span>`}</div>
+        <div class="cc-price">${ils(g.min * qty)}${g.best?.sale && g.best.unit < g.best.price ? ` <span class="badge">🔥 מבצע</span>` : g.sale ? ` <span class="badge gray">יש מבצעים</span>` : ""}</div>
+        <div class="cc-bar"><i style="width:${Math.max(6, (g.min / top) * 100)}%"></i></div>
+        <div class="cc-meta">${g.n} סניפים${g.max > g.min ? ` · עד ${ils(g.max * qty)}` : ""}</div>
+        <div class="cc-meta">הכי זול: ${esc(g.best.city || g.best.store)}</div>
+      </button>`).join("");
+    else $("#pChains").querySelectorAll("[data-chain]").forEach((b) => b.classList.toggle("sel", b.dataset.chain === chain));
+
+    const ft = filterText.toLowerCase();
+    let list = withUnit.filter((s) => (!chain || s.chain === chain) && (!ft || `${s.store} ${s.address} ${s.chain}`.toLowerCase().includes(ft)));
+    list.sort(sortBy === "city" ? (a, b) => (a.city || "").localeCompare(b.city || "", "he") || a.unit - b.unit : (a, b) => a.unit - b.unit);
     $("#pCount").textContent = `· ${list.length} סניפים`;
-    const shown = showAll ? list : list.slice(0, 25);
-    $("#pRows").innerHTML = shown.map((s, i) => `
-      <div class="row ${i === 0 && s.unit === min ? "top" : ""}" style="--i:${animate ? i : 0}">
-        <div class="rank">${i === 0 && s.unit === min ? "👑" : i + 1}</div>
-        <div>
-          <div class="r-chain">${esc(s.chain)} ${s.online ? `<span class="badge gray">אונליין</span>` : ""}</div>
-          <div class="r-store">${esc(s.store)} · ${esc(s.address)}</div>
-          ${s.sale ? `<span class="badge" data-sale="${i}" style="margin-top:6px">🔥 מבצע${s.sale.minQty > 1 ? ` · ${s.sale.minQty} יח'` : ""}${s.sale.club ? " · מועדון" : ""}</span>` : ""}
+    const shown = showAll ? list : list.slice(0, 30);
+    $("#pRows").innerHTML = shown.length ? shown.map((s, i) => {
+      const isTop = s.unit === min;
+      return `
+      <div class="row ${isTop ? "top" : ""}" style="--i:${animate ? i : 0}">
+        <div class="rank">${isTop ? "👑" : sortBy === "price" ? i + 1 : "•"}</div>
+        <div class="r-main">
+          <div class="r-chain">${chainTag(s.chain, "sm")} ${s.online ? `<span class="badge gray">אונליין</span>` : ""}</div>
+          <div class="r-store"><b>${esc(s.store)}</b>${s.address ? ` · ${esc(s.address)}` : ""}</div>
+          ${s.sale ? `<span class="badge" data-sale="${i}" style="margin-top:6px">🔥 מבצע${s.sale.minQty > 1 ? ` · ${s.sale.minQty} יח'` : ""}${s.sale.club ? " · מועדון" : ""} · פרטים</span>` : ""}
         </div>
         <div class="r-price">
           <div class="now">${ils(s.unit * qty)}</div>
           ${s.unit < s.price ? `<div class="was">${ils(s.price * qty)}</div>` : s.sale ? `<div class="was" style="text-decoration:none">במבצע: ${ils(s.sale.price)}</div>` : ""}
-          ${qty > 1 ? `<div class="r-store">${ils(s.unit)} ליח'</div>` : ""}
+          ${qty > 1 ? `<div class="r-store">${ils(s.unit)} ליח'</div>` : prod.per ? `<div class="r-store">${perUnit(s.unit, prod)}</div>` : ""}
         </div>
-      </div>`).join("") + (list.length > shown.length ? `<button class="ghost-btn show-more" id="pMore">הצגת כל ${list.length} הסניפים</button>` : "");
+      </div>`;
+    }).join("") + (list.length > shown.length ? `<button class="ghost-btn show-more" id="pMore">הצגת כל ${list.length} הסניפים</button>` : "")
+      : `<div class="card empty" style="padding:30px"><p>אין סניפים שמתאימים לסינון.</p></div>`;
     $("#pRows").onclick = (e) => {
       if (e.target.closest("#pMore")) { showAll = true; return draw(false); }
       const b = e.target.closest("[data-sale]"); if (!b) return;
       const row = b.closest(".row"), ex = row.querySelector(".sale-desc");
       if (ex) return ex.remove();
-      row.insertAdjacentHTML("beforeend", `<div class="sale-desc">${esc(shown[+b.dataset.sale].sale.desc)}</div>`);
+      const sl = shown[+b.dataset.sale].sale;
+      row.insertAdjacentHTML("beforeend", `<div class="sale-desc">${esc(sl.desc)}${sl.minQty > 1 ? `\nבקנייה של ${sl.minQty} יחידות: ${ils(sl.price)} ליחידה` : `\nמחיר במבצע: ${ils(sl.price)}`}${sl.club ? "\nלחברי מועדון" : ""}</div>`);
     };
+    first = false;
   };
   draw(true);
 }
@@ -493,7 +662,6 @@ let basketData = null; // {id -> prices}
 const bOpts = { complete: true, online: true, perChain: false };
 
 async function viewBasket() {
-  if (!state.loc) return needLoc();
   if (!state.basket.length) {
     app.innerHTML = `<a class="back" href="#/">→ חזרה</a><div class="empty fade-up"><div class="big">🧺</div><h2>הסל עדיין ריק</h2><p>הוסיפו מוצרים ונמצא לכם את הסופר הכי משתלם.</p><a class="btn" href="#/">לחיפוש מוצרים</a></div>`;
     return;
@@ -502,7 +670,7 @@ async function viewBasket() {
     <a class="back" href="#/">→ חזרה לחיפוש</a>
     <div class="card fade-up" style="padding:24px;text-align:center">
       <div style="font-size:44px" class="empty"><span class="big" style="font-size:44px">🛒</span></div>
-      <h2 style="margin:0">משווים ${state.basket.length} מוצרים בכל הסופרים ב${esc(state.loc.label)}…</h2>
+      <h2 style="margin:0">משווים ${state.basket.length} מוצרים בכל הסופרים ב${esc(scopeLabel())}…</h2>
       <div class="progress"><i id="bProg"></i></div>
       <div class="muted" id="bProgTxt"></div>
     </div>`;
@@ -563,7 +731,7 @@ function renderBasketResults(animate) {
   app.innerHTML = `
     <a class="back" href="#/">→ חזרה לחיפוש</a>
     <h1 class="p-title fade-up" style="margin:4px 0 6px">איפה הכי משתלם לקנות את הסל</h1>
-    <div class="muted fade-up" style="--i:1">${n} מוצרים · ${esc(state.loc.label)} · <button class="badge green" id="editBasket">עריכת הסל</button></div>
+    <div class="muted fade-up" style="--i:1">${n} מוצרים · ${esc(scopeLabel())} · <button class="badge green" id="editBasket">עריכת הסל</button></div>
     <div class="toggles">
       <button class="chip ${bOpts.complete ? "on" : ""}" data-opt="complete">✓ רק סניפים עם כל המוצרים</button>
       <button class="chip ${bOpts.perChain ? "on" : ""}" data-opt="perChain">סניף אחד לכל רשת</button>
@@ -627,6 +795,7 @@ function route() {
   const h = location.hash || "#/";
   window.scrollTo({ top: 0 });
   if (h.startsWith("#/p/")) return transition(() => { viewProduct(decodeURIComponent(h.slice(4))); });
+  if (h.startsWith("#/s/")) return transition(() => { viewResults(decodeURIComponent(h.slice(4))); });
   if (h.startsWith("#/basket")) { basketData = null; return viewBasket(); }
   transition(viewHome);
 }

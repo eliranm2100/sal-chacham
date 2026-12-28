@@ -2,9 +2,15 @@
 import { buildIndex, search } from "./smart.js";
 
 const IMG_BASE = "https://images.openfoodfacts.org/images/products/";
-// [ברקוד, שם, יצרן, סניפים, רשתות, מינ', מקס', שמות נוספים, תמונה]
-const unpack = (j) => j.p.map((r) => [r[0], r[1], j.m[r[2]], r[3], r[4], r[5], r[6], r[7] || "", r[8] ? (r[8].startsWith("http") ? r[8] : IMG_BASE + r[8]) : ""]);
-const textOf = (p) => `${p[1]} ${p[2]}`;
+// [ברקוד, שם, יצרן, סניפים, רשתות, מינ', מקס', שמות נוספים, תמונה, הרשת הכי זולה, רשימת הרשתות, גודל, מחלק ליחידת מידה, סוג יחידה]
+const chainsOf = (mask, names) => {
+  const out = [];
+  for (let i = 0; mask > 0 && i < names.length; i++, mask = Math.floor(mask / 2)) if (mask % 2) out.push(names[i]);
+  return out;
+};
+const unpack = (j) => j.p.map((r) => [r[0], r[1], j.m[r[2]], r[3], r[4], r[5], r[6], r[7] || "", r[8] ? (r[8].startsWith("http") ? r[8] : IMG_BASE + r[8]) : "",
+  j.c?.[r[9]] || "", r[10] ? chainsOf(r[10], j.c) : [], r[11] || "", r[12] || 0, r[13] || 0]);
+const textOf = (p) => [p[1], p[2]];
 const aliasOf = (p) => p[7];
 const getJSON = (n) => fetch(`data/${n}`).then((r) => { if (!r.ok) throw new Error("שגיאה בטעינת הנתונים"); return r.json(); });
 
@@ -16,7 +22,7 @@ const fullList = Promise.all([mainList, getJSON("products-rest.json").then(unpac
 const fullIdx = mainIdx.then(() => fullList).then((l) => buildIndex(l, textOf, aliasOf)).then((ix) => (fullReady = ix));
 const pop = (p) => p[4] * 10000 + p[3];
 
-self.onmessage = async ({ data: { id, op, term, barcode } }) => {
+self.onmessage = async ({ data: { id, op, term, barcode, limit = 200 } }) => {
   try {
     let result;
     if (op === "lookup") {
@@ -25,7 +31,7 @@ self.onmessage = async ({ data: { id, op, term, barcode } }) => {
       const bc = term.replace(/^0+/, "");
       result = (await fullList).filter((p) => p[0] === bc);
     } else {
-      result = search(fullReady || (await mainIdx), term, pop);
+      result = search(fullReady || (await mainIdx), term, pop, limit);
       if (result.length < 20 && !fullReady) result = search(await fullIdx, term, pop);
     }
     self.postMessage({ id, result });
