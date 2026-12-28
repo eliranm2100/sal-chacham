@@ -28,6 +28,14 @@ const pop = (p) => p[4] * 10000 + p[3];
 // חיפוש לפי ברקוד: קודם ברשימה הראשית (נטענת מהר), ואז בכל המוצרים
 const mainMap = mainList.then((l) => new Map(l.map((p) => [p[0], p])));
 const fullMap = fullList.then((l) => new Map(l.map((p) => [p[0], p])));
+// מילה → כל המוצרים שהשם שלהם מכיל אותה (למוצרים דומים): נבנה פעם אחת, ואז כל שאילתה מיידית
+// (במקום חיפוש חכם מלא לכל מוצר בסל, שבסל של 50 מוצרים לקח יותר מדקה)
+let wordIdxP = null;
+const wordIdx = () => (wordIdxP ||= fullList.then((l) => {
+  const m = new Map();
+  for (const p of l) for (const w of new Set(p[1].split(" "))) if (w.length > 1 && !/\d/.test(w)) { const a = m.get(w); if (a) a.push(p); else m.set(w, [p]); }
+  return m;
+}));
 const byBarcode = async (bc) => (await mainMap).get(bc) || (await fullMap).get(bc) || null;
 // מחיר ליחידת מידה (ל-100 גרם/מ"ל), רק לאותו סוג יחידה
 const unitPrice = (p) => (p[12] > 0 && p[13] < 2 ? p[5] / p[12] : null);
@@ -48,11 +56,11 @@ self.onmessage = async ({ data: { id, op, term, barcode, barcodes, cat, wide, li
       if (!key.length) result = [];
       else {
         const mine = unitPrice(p);
-        const ix = fullReady || (await mainIdx);
+        const wi = await wordIdx();
         // תחליף לסל (wide): גם לפי המילה השנייה, כי לפעמים הראשונה היא מותג ("מאמאמיה פיצה" → גם "פיצה")
         const words = wide ? key.slice(0, 2) : key.slice(0, 1);
         const seen = new Set(), cands = [];
-        for (const w of words) for (const q of search(ix, w, pop, 600)) if (!seen.has(q[0])) { seen.add(q[0]); cands.push(q); }
+        for (const w of words) for (const v of [w, "ה" + w, "ו" + w]) for (const q of wi.get(v) || []) if (!seen.has(q[0])) { seen.add(q[0]); cands.push(q); }
         const has = (q, w) => q[1].split(" ").some((x) => x === w || x === "ה" + w || x === "ו" + w);
         const same = (q) => q[0] !== p[0] && words.some((w) => has(q, w)) && (p[14] < 0 || q[14] === p[14]);
         // דמיון: כמה ממילות התיאור משותפות (מרשמלו ורוד לבן ↔ מרשמלו לבן)
