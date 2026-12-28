@@ -586,7 +586,7 @@ function searchHTML(big, value = "") {
   <div class="search" id="search">
     <div class="search-box">
       <svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.38A8 8 0 1 1 10 2Zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z"/></svg>
-      <input id="q" type="search" autocomplete="off" value="${esc(value)}" placeholder="${big ? "מה קונים היום? אפשר לכתוב חופשי, שם, מותג או ברקוד" : "חיפוש מוצר נוסף…"}" aria-label="חיפוש מוצר">
+      <input id="q" type="search" autocomplete="off" value="${esc(value)}" placeholder="${big ? (matchMedia("(max-width: 720px)").matches ? "מה קונים היום? חלב, במבה…" : "מה קונים היום? אפשר לכתוב חופשי, שם, מותג או ברקוד") : "חיפוש מוצר נוסף…"}" aria-label="חיפוש מוצר: אפשר לכתוב חופשי, שם, מותג או ברקוד">
       <button class="scan-btn" id="qScan" type="button" title="סריקת ברקוד במצלמה" aria-label="סריקת ברקוד">
         <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M3 5a2 2 0 0 1 2-2h3v2H5v3H3V5Zm13-2h3a2 2 0 0 1 2 2v3h-2V5h-3V3ZM3 16h2v3h3v2H5a2 2 0 0 1-2-2v-3Zm16 0h2v3a2 2 0 0 1-2 2h-3v-2h3v-3ZM7 7h2v10H7V7Zm3 0h1v10h-1V7Zm2 0h2v10h-2V7Zm3 0h1v10h-1V7Zm2 0h1v10h-1V7Z"/></svg>
       </button>

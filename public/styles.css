@@ -797,3 +797,4 @@ html.a11y-font body, html.a11y-font button, html.a11y-font input { font-family: 
 .pager .gap { color: var(--muted); padding: 0 2px; }
 .pager-info { text-align: center; color: var(--muted); font-size: 13px; }
 @media (max-width: 720px) { .pager button { min-width: 38px; height: 38px; padding: 0 9px; font-size: 14px; } }
+.search-box input::placeholder { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
