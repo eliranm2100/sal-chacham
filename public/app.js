@@ -858,7 +858,7 @@ async function viewProduct(id) {
   const prod = { ...data, ...Object.fromEntries(Object.entries(m).filter(([, v]) => v !== "" && v != null)), id, stores: m.stores ?? data.stores?.length };
   delete prod.names;
   if (!m.name && data.name) $(".p-title").textContent = data.name;
-  if (!m.image && data.image) $(".p-imgwrap").innerHTML = img(data.image, "p-img", data.name);
+  if (!m.image && (data.image || (!m.name && data.name))) $(".p-imgwrap").innerHTML = img(data.image, "p-img", data.name); // תמונה, או אייקון לפי סוג המוצר כשהשם הגיע רק עכשיו
   remember(prod);
 
   const nChains = new Set(data.stores.map((s) => s.chain)).size;
