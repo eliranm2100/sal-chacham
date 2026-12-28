@@ -508,8 +508,12 @@ function bumpCart() {
   c.classList.remove("bump"); void c.offsetWidth; c.classList.add("bump");
 }
 
+// מוצר שקיל (ירקות ופירות מקבלה): הכמות היא משקל בק"ג
+const qtyTxt = (b) => (b.kg ? `${+(+b.qty).toFixed(3)} ק"ג` : `×${b.qty}`);
+const showQty = (b) => b.kg || b.qty > 1;
+
 function renderCartCount() {
-  const n = state.basket.reduce((s, b) => s + b.qty, 0);
+  const n = state.basket.reduce((s, b) => s + (b.kg ? 1 : b.qty), 0);
   const el = $("#cartCount");
   el.textContent = n;
   el.classList.toggle("show", n > 0);
@@ -519,7 +523,7 @@ function renderCartCount() {
 function setQty(id, qty) {
   const it = state.basket.find((b) => b.id === id);
   if (!it) return;
-  it.qty = Math.max(1, qty);
+  it.qty = it.kg ? Math.max(0.1, +(+qty).toFixed(3)) : Math.max(1, qty);
   save("basket", state.basket);
   renderCartCount();
   renderDrawer();
@@ -555,7 +559,7 @@ function renderDrawer() {
       ${img(b.image, "s-img", b.name)}
       <div><div class="b-name">${esc(b.name)}</div><div class="s-sub">${esc(b.manufacturer || "")}</div></div>
       <div class="b-ctrl">
-        <div class="stepper sm"><button data-act="inc">＋</button><span>${b.qty}</span><button data-act="dec">−</button></div>
+        <div class="stepper sm"><button data-act="inc">＋</button><span>${b.kg ? qtyTxt(b) : b.qty}</span><button data-act="dec">−</button></div>
         <button class="b-del" data-act="del">הסרה</button>
       </div>
     </div>`).join("");
@@ -581,8 +585,8 @@ function setupDrawer() {
     const b = e.target.closest("[data-act]");
     if (b) {
       const row = b.closest(".b-item"), id = row.dataset.id, it = state.basket.find((x) => x.id === id);
-      if (b.dataset.act === "inc") setQty(id, it.qty + 1);
-      if (b.dataset.act === "dec") it.qty > 1 ? setQty(id, it.qty - 1) : removeItem(id, row);
+      if (b.dataset.act === "inc") setQty(id, it.qty + (it.kg ? 0.1 : 1));
+      if (b.dataset.act === "dec") it.kg ? (it.qty > 0.15 ? setQty(id, it.qty - 0.1) : removeItem(id, row)) : it.qty > 1 ? setQty(id, it.qty - 1) : removeItem(id, row);
       if (b.dataset.act === "del") removeItem(id, row);
     }
     if (e.target.closest("#goShop, #goLists, #goReceipt")) openDrawer(false);
@@ -1242,7 +1246,7 @@ function renderBasketResults(animate) {
         <div class="pair-head">💡 <b>טיפ: קנייה בשני סניפים</b> <span>חוסכים עוד <b>${ils(best.total - pr.total)}</b> לעומת הסניף הזול ביותר</span></div>
         <div class="pair-grid">${[[pr.A, pr.pA, pr.pB], [pr.B, pr.pB, pr.pA]].map(([s, mine, other]) => `
           <div class="pair-store">${chainTag(s.chain, "sm")}<div class="r-store">${esc(s.store)}${s.km != null ? ` · ${s.km.toFixed(1)} ק"מ` : ""}</div>${navLinks(s)}
-            <ul>${state.basket.filter((b) => mine.get(b.id) != null && (other.get(b.id) == null || mine.get(b.id) < other.get(b.id) || (mine === pr.pA && mine.get(b.id) === other.get(b.id)))).map((b) => `<li><span>${esc(b.name)}${b.qty > 1 ? ` ×${b.qty}` : ""}</span><b>${ils(mine.get(b.id))}</b></li>`).join("")}</ul>
+            <ul>${state.basket.filter((b) => mine.get(b.id) != null && (other.get(b.id) == null || mine.get(b.id) < other.get(b.id) || (mine === pr.pA && mine.get(b.id) === other.get(b.id)))).map((b) => `<li><span>${esc(b.name)}${showQty(b) ? ` ${qtyTxt(b)}` : ""}</span><b>${ils(mine.get(b.id))}</b></li>`).join("")}</ul>
           </div>`).join("")}</div>
         <div class="pair-total">סה"כ בשני הסניפים: <b>${ils(pr.total)}</b></div>
       </div>`;
@@ -1276,8 +1280,8 @@ function renderBasketResults(animate) {
     const i = +row.dataset.row, s = list[i];
     row.insertAdjacentHTML("beforeend", `<div class="store-break">${state.basket.map((b) => {
       const l = s.lines[b.id];
-      if (l?.sub) return `<div class="sb-line subbed"><span>🔁 <b>${esc(l.sub.name)}</b> ×${b.qty} ${l.sale ? "🔥" : ""}<small>במקום: ${esc(b.name)} (לא נמכר בסניף)${l.scaled ? " · המחיר מחושב לפי אותה כמות כמו המקורי" : ""}</small></span><b>${ils(l.total)}</b></div>`;
-      return l ? `<div class="sb-line"><span>${esc(b.name)} ×${b.qty} ${l.sale ? "🔥" : ""}</span><b>${ils(l.total)}</b></div>`
+      if (l?.sub) return `<div class="sb-line subbed"><span>🔁 <b>${esc(l.sub.name)}</b> ${qtyTxt(b)} ${l.sale ? "🔥" : ""}<small>במקום: ${esc(b.name)} (לא נמכר בסניף)${l.scaled ? " · המחיר מחושב לפי אותה כמות כמו המקורי" : ""}</small></span><b>${ils(l.total)}</b></div>`;
+      return l ? `<div class="sb-line"><span>${esc(b.name)} ${qtyTxt(b)} ${l.sale ? "🔥" : ""}</span><b>${ils(l.total)}</b></div>`
                : `<div class="sb-line miss"><span>❌ ${esc(b.name)}</span><span>חסר בסניף${bOpts.subs ? ", ואין מוצר דומה" : ""}</span></div>`;
     }).join("")}
       <div class="sb-actions"><button class="btn shop-here" data-shop="${i}">🛒 קנייה בסניף הזה</button><button class="ghost-btn shop-here" data-wa="${i}">📤 וואטסאפ</button></div></div>`);
@@ -1413,8 +1417,8 @@ async function viewDeals() {
 function waShare(store) {
   const lines = state.basket.map((b) => {
     const l = store?.lines?.[b.id];
-    if (l?.sub) return `• ${l.sub.name}${b.qty > 1 ? ` ×${b.qty}` : ""} – ${ils(l.total)} (במקום ${b.name})`;
-    return `• ${b.name}${b.qty > 1 ? ` ×${b.qty}` : ""}${l ? ` – ${ils(l.total)}` : store ? " (חסר בסניף)" : ""}`;
+    if (l?.sub) return `• ${l.sub.name}${showQty(b) ? ` ${qtyTxt(b)}` : ""} – ${ils(l.total)} (במקום ${b.name})`;
+    return `• ${b.name}${showQty(b) ? ` ${qtyTxt(b)}` : ""}${l ? ` – ${ils(l.total)}` : store ? " (חסר בסניף)" : ""}`;
   });
   const head = store ? `🛒 רשימת קניות ב${store.chain} ${store.store}` : "🛒 רשימת קניות";
   const total = store ? `\nסה"כ: ${ils(store.total)}` : "";
@@ -1474,7 +1478,7 @@ function viewShop() {
         <button class="shop-item ${done[b.id] ? "done" : ""}" data-id="${esc(b.id)}">
           <span class="tick">${done[b.id] ? "✓" : ""}</span>
           ${img(b.image, "s-img", b.name)}
-          <span class="si-name">${line(b)?.sub ? `🔁 ${esc(line(b).sub.name)}<small class="si-sub">במקום: ${esc(b.name)}</small>` : esc(b.name)}${b.qty > 1 ? ` <b>×${b.qty}</b>` : ""}</span>
+          <span class="si-name">${line(b)?.sub ? `🔁 ${esc(line(b).sub.name)}<small class="si-sub">במקום: ${esc(b.name)}</small>` : esc(b.name)}${showQty(b) ? ` <b>${qtyTxt(b)}</b>` : ""}</span>
           ${line(b) ? `<span class="si-price">${ils(line(b).total)}${line(b).sale ? " 🔥" : ""}</span>` : shopStore ? `<span class="si-price muted">לא בסניף</span>` : ""}
         </button>`).join("") || `<div class="card empty"><div class="big">🧺</div><h3>הסל ריק</h3></div>`}</div>
       <div class="shop-actions">
@@ -1715,7 +1719,9 @@ function parseReceipt(text) {
     // כמות: "2 יח'" (קבלה דיגיטלית) או "2 X" (קבלה מודפסת; קריאת הטקסט לפעמים הופכת X ל-א). מוצר במשקל = 1
     // הכמות שנקנתה היא ה-"N יח'" האחרון בשורה (לפני המחיר); "12 יח" שמופיע קודם הוא גודל האריזה
     const qtyTok = [...line.matchAll(/(?:^|\s)(\d{1,3})\s*יח'(?=\s|$)/g)].pop();
-    const qty = +(qtyTok?.[1] || line.match(/(?:^|\s)(\d{1,2})\s*[xX*×א](?=\s)/)?.[1] || 1);
+    // מוצר שנשקל בקופה: הכמות היא המשקל ("0.676 ק"ג" × 5.90 לק"ג = 3.99), כדי שההשוואה תהיה לאותה כמות
+    const kgW = +(line.match(/(\d+\.\d+)\s*ק"ג/)?.[1] || 0);
+    const qty = kgW > 0 && kgW < 30 ? kgW : +(qtyTok?.[1] || line.match(/(?:^|\s)(\d{1,2})\s*[xX*×א](?=\s)/)?.[1] || 1);
     let rest = line;
     if (qtyTok) rest = rest.slice(0, qtyTok.index) + " " + rest.slice(qtyTok.index + qtyTok[0].length);
     const name = rest.replace(priceRe, " ").replace(/-?\d+[.,]\d{1,2}(?![\d%])/g, " ").replace(/₪/g, " ")
@@ -1725,7 +1731,7 @@ function parseReceipt(text) {
     // בשורה עברית, מילה קצרה באותיות לטיניות היא בדרך כלל טעות קריאה ("אסם" שנקרא "DOR")
     const heb = (name.match(/[א-ת]{2,}/g) || []).length;
     const clean = heb >= 2 ? name.split(" ").filter((w) => !/^[A-Za-z]{1,4}$/.test(w) || /^(L|XL|M|S|A\d|\d+BX)$/i.test(w)).join(" ") : name;
-    items.push({ name: clean, price, qty, bc: bc?.replace(/^0+/, ""), kg: /\d\.\d+\s*ק"ג/.test(line) });
+    items.push({ name: clean, price, qty, bc: bc?.replace(/^0+/, ""), kg: kgW > 0 && kgW < 30 });
   }
   return { items, total };
 }
@@ -1776,7 +1782,9 @@ function viewReceipt() {
       out.querySelector(".rcpt-list").addEventListener("change", (e) => { const s = e.target.closest("select"); if (s) { items[+s.dataset.i].pick = +s.value; draw(); } });
       $("#rcptCompare").addEventListener("click", () => {
         state.basket = [];
-        for (const it of items) if (it.pick >= 0) { const p = it.cands[it.pick]; remember(p); const ex = state.basket.find((b) => b.id === p.id); if (ex) ex.qty += it.qty; else state.basket.push({ id: p.id, name: p.name, image: p.image, manufacturer: p.manufacturer, qty: it.qty }); }
+        for (const it of items) if (it.pick >= 0) { const p = it.cands[it.pick]; remember(p);
+          // משקל רק כשהמוצר שנבחר באמת נמכר לפי ק"ג; אחרת יחידה אחת
+          if (it.kg && p.unit !== 3) { it.kg = false; it.qty = 1; } const ex = state.basket.find((b) => b.id === p.id); if (ex) ex.qty = +(ex.qty + it.qty).toFixed(3); else state.basket.push({ id: p.id, name: p.name, image: p.image, manufacturer: p.manufacturer, qty: it.qty, ...(it.kg ? { kg: 1 } : {}) }); }
         save("basket", state.basket); renderCartCount(); renderDrawer();
         // כמה שולם על כל מוצר (לפי השורות בקבלה), להשוואה הוגנת מול כל סניף
         const paidMap = {};
