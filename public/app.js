@@ -457,7 +457,7 @@ function setupLoc() {
 
 // ---------- basket ----------
 function addToBasket(p, qty = 1, fromEl) {
-  sessionStorage.removeItem("receiptPaid"); // הסל השתנה: ההשוואה לקבלה כבר לא רלוונטית
+  sessionStorage.removeItem("receiptPaidMap"); // הסל השתנה: ההשוואה לקבלה כבר לא רלוונטית
   remember(p);
   const ex = state.basket.find((b) => b.id === p.id);
   if (ex) ex.qty += qty;
@@ -511,7 +511,7 @@ function setQty(id, qty) {
 }
 
 function removeItem(id, el) {
-  sessionStorage.removeItem("receiptPaid");
+  sessionStorage.removeItem("receiptPaidMap");
   const go = () => {
     state.basket = state.basket.filter((b) => b.id !== id);
     save("basket", state.basket);
@@ -586,7 +586,7 @@ function searchHTML(big, value = "") {
   <div class="search" id="search">
     <div class="search-box">
       <svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.38A8 8 0 1 1 10 2Zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z"/></svg>
-      <input id="q" type="search" autocomplete="off" value="${esc(value)}" placeholder="${big ? (matchMedia("(max-width: 720px)").matches ? "מה קונים היום? חלב, במבה…" : "מה קונים היום? אפשר לכתוב חופשי, שם, מותג או ברקוד") : "חיפוש מוצר נוסף…"}" aria-label="חיפוש מוצר: אפשר לכתוב חופשי, שם, מותג או ברקוד">
+      <input id="q" type="search" autocomplete="off" value="${esc(value)}" placeholder="${big ? (matchMedia("(max-width: 720px)").matches ? "מה קונים היום?" : "מה קונים היום? אפשר לכתוב חופשי, שם, מותג או ברקוד") : "חיפוש מוצר נוסף…"}" aria-label="חיפוש מוצר: אפשר לכתוב חופשי, שם, מותג או ברקוד">
       <button class="scan-btn" id="qScan" type="button" title="סריקת ברקוד במצלמה" aria-label="סריקת ברקוד">
         <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M3 5a2 2 0 0 1 2-2h3v2H5v3H3V5Zm13-2h3a2 2 0 0 1 2 2v3h-2V5h-3V3ZM3 16h2v3h3v2H5a2 2 0 0 1-2-2v-3Zm16 0h2v3a2 2 0 0 1-2 2h-3v-2h3v-3ZM7 7h2v10H7V7Zm3 0h1v10h-1V7Zm2 0h2v10h-2V7Zm3 0h1v10h-1V7Zm2 0h1v10h-1V7Z"/></svg>
       </button>
@@ -1106,10 +1106,30 @@ function renderBasketResults(animate) {
       <div class="save-banner" style="${anim}"><div class="big">💸</div><div>בסופר הכי משתלם תחסכו <b>${ils(worst.total - best.total)}</b> לעומת היקר ביותר (${esc(worst.chain)}).
       ${splitOk && split < best.total - 0.5 ? `<br><span class="muted">ואם תפצלו בין כמה סופרים, הסל יעלה ${ils(split)}.</span>` : ""}</div></div>` : ""}
     ${(() => {
-      const paid = +sessionStorage.getItem("receiptPaid") || 0;
-      if (!paid || !best) return "";
-      const diff = paid - best.total;
-      return `<div class="save-banner fade-up" style="${anim}"><div class="big">🧾</div><div>בקבלה שילמתם <b>${ils(paid)}</b>. ${diff > 0.5 ? `ב${esc(best.chain)} אותו סל עולה ${ils(best.total)}, כלומר <b>חיסכון של ${ils(diff)}</b>.` : "שילמתם מחיר טוב! לא מצאנו סל זול יותר באזור."}</div></div>`;
+      // השוואה הוגנת: בכל סניף משווים רק את המוצרים שיש בו, מול מה ששילמתם בקבלה על אותם מוצרים
+      let paidMap = null;
+      try { paidMap = JSON.parse(sessionStorage.getItem("receiptPaidMap") || "null"); } catch {}
+      if (!paidMap || !list.length) return "";
+      const cmp = list.slice(0, 60).map((s) => {
+        const ids = Object.keys(s.lines).filter((id) => paidMap[id] != null);
+        return { s, n: ids.length, paid: ids.reduce((a, id) => a + paidMap[id], 0), cost: ids.reduce((a, id) => a + s.lines[id].total, 0) };
+      }).filter((c) => c.n >= Math.max(1, Math.ceil(Object.keys(paidMap).length * 0.6)));
+      const top = cmp.sort((a, b) => (b.paid - b.cost) - (a.paid - a.cost))[0];
+      // ואם קונים כל מוצר בסניף הזול ביותר באזור
+      let splitPaid = 0, splitCost = 0;
+      for (const item of state.basket) {
+        if (paidMap[item.id] == null) continue;
+        const st = (basketData[item.id]?.stores || []).filter((s) => bOpts.online || !s.online);
+        if (!st.length) continue;
+        splitPaid += paidMap[item.id]; splitCost += Math.min(...st.map((s) => unitPrice(s, item.qty))) * item.qty;
+      }
+      const total = Object.values(paidMap).reduce((a, b) => a + b, 0);
+      if (!top) return "";
+      const diff = top.paid - top.cost;
+      return `<div class="save-banner fade-up" style="${anim}"><div class="big">🧾</div><div>בקבלה שילמתם <b>${ils(total)}</b> על ${Object.keys(paidMap).length} מוצרים.<br>
+        ${diff > 0.5 ? `ב<b>${esc(top.s.chain)}</b> (${esc(top.s.store)}) אותם ${top.n} מוצרים עולים ${ils(top.cost)} במקום ${ils(top.paid)} ששילמתם: <b>חיסכון של ${ils(diff)}</b>.`
+          : `שילמתם מחיר טוב! באף סניף באזור אותם מוצרים לא זולים יותר.`}
+        ${splitPaid - splitCost > 1 ? `<br><span class="muted">ואם קונים כל מוצר בסניף הזול ביותר באזור: ${ils(splitCost)} במקום ${ils(splitPaid)} (חיסכון של ${ils(splitPaid - splitCost)}).</span>` : ""}</div></div>`;
     })()}
     ${(() => {
       const pr = n > 1 && best && !best.missing ? bestPair() : null;
@@ -1552,27 +1572,51 @@ async function identifyPhoto(file, box, onBarcode, closeAll) {
 
 // ---------- 🧾 סריקת קבלה ----------
 // קבלה מודפסת בטקסט פשוט, ולכן קריאת טקסט בטלפון (Tesseract) עובדת עליה היטב. כל שורה עם מחיר → מוצר אצלנו
-const RCPT_SKIP = /סה"?כ|סך הכל|לתשלום|מע"?מ|עודף|אשראי|מזומן|ויזה|מאסטר|כרטיס|תודה|קופה|קופאי|עסקה|חשבונית|ח\.?פ|עוסק|טלפון|טל[':.]|כתובת|סניף|תאריך|שעה|חיסכון|נקודות|יתרה|זיכוי|שובר|קבלה/;
+const RCPT_SKIP = /סה"?כ|סך הכל|לתשלום|מע"?מ|עודף|אשראי|מזומן|ויזה|מאסטרקארד|מסטרקארד|כרטיס|תודה|קופה|קופאי|עסקה|חשבונית|ח\.?פ|עוסק|טלפון|טל[':.]|כתובת|סניף|תאריך|שעה|חיסכון|נקודות|יתרה|זיכוי|שובר|קבלה|משלוח|מולטיפס|סיבוס|תן ביס|גיפט|תשלום|אספקה|ארגזים/;
+const RCPT_HEAD = /^(תיאור|כמות|מחיר|פריטים|הערות|מסמך|פרטי|איזור)/;
+// תיקון שורה מקובץ PDF: מספרים עשרוניים שנשמרו הפוך (".90 5" → "5.90") ומירכאות שנפרדו (ק " ג → ק"ג)
+const fixPdfLine = (l) => l
+  .replace(/(^|\s)\.(\d{1,2})\s+(\d{1,4})(?=\s|$)/g, "$1$3.$2")
+  .replace(/([א-ת])\s*"\s*([א-ת])/g, '$1"$2')
+  .replace(/([א-ת])\s+'(?=\s|$)/g, "$1'")
+  .replace(/\s+/g, " ").trim();
 function parseReceipt(text) {
   const items = []; let total = 0;
+  // אם הקבלה מסמנת מחירים ב-₪ (קבלה דיגיטלית), מחיר הוא רק מספר שאחריו ₪: כך תאריכים ושעות לא ייחשבו למחירים
+  const shekel = (text.match(/₪/g) || []).length >= 5;
+  const priceRe = shekel ? /(-?\d{1,4}[.,]\d{1,2})\s*₪/g : /(-?\d{1,4}[.,]\d{1,2})(?![\d%])/g;
   for (let line of text.split("\n")) {
     line = line.replace(/[|_~=]/g, " ").replace(/\s+/g, " ").trim();
-    if (line.length < 3) continue;
-    // מחיר בסוף השורה; קריאת הטקסט לפעמים מפספסת ספרה אחרי הנקודה ("5.0" במקום "5.90")
-    const prices = [...line.matchAll(/(-?\d{1,4}[.,]\d{1,2})(?![\d%])/g)].map((m) => +m[1].replace(",", "."));
+    if (line.length < 2) continue;
+    const last = items[items.length - 1];
+    // ברקוד בשורה נפרדת מתחת למוצר (כמו בקבלות של רמי לוי)
+    if (/^\d{8,14}$/.test(line)) { if (last && !last.bc) last.bc = line.replace(/^0+/, ""); continue; }
+    if (/^\d{1,5}$/.test(line)) continue; // מספר פנימי של ירקות ופירות
+    const prices = [...line.matchAll(priceRe)].map((m) => +m[1].replace(",", "."));
     if (/לתשלום|סה"?כ|סך הכל/.test(line) && prices.length) total = Math.max(total, prices[prices.length - 1]);
-    if (!prices.length || RCPT_SKIP.test(line)) continue;
+    if (!prices.length) {
+      // שם מוצר שנשבר לשתי שורות
+      if (last && !last.bc && /[א-ת]{2}/.test(line) && line.length < 25 && !RCPT_SKIP.test(line) && !RCPT_HEAD.test(line)) last.name += " " + line;
+      continue;
+    }
+    if (RCPT_SKIP.test(line)) continue;
     const price = prices[prices.length - 1];
-    if (!(price > 0) || price > 500) continue;
-    const bc = line.match(/(?:^|\s)(\d{8,13})(?:\s|$)/)?.[1];
-    // כמות: "2 X" (קריאת הטקסט לפעמים הופכת X ל-א)
-    const qty = +(line.match(/(?:^|\s)(\d{1,2})\s*[xX*×א](?=\s)/)?.[1] || 1);
-    const name = line.replace(/-?\d+[.,]\d{1,2}(?![\d%])/g, " ").replace(/(?:^|\s)\d{8,13}(?=\s|$)/, " ").replace(/(?:^|\s)\d{1,2}\s*[xX*×א](?=\s)/, " ").replace(/[‎‏]/g, "").replace(/\s+/g, " ").trim();
+    if (!(price > 0) || price > 1000) continue;
+    const bc = line.match(/(?:^|\s)(\d{8,14})(?:\s|$)/)?.[1];
+    // כמות: "2 יח'" (קבלה דיגיטלית) או "2 X" (קבלה מודפסת; קריאת הטקסט לפעמים הופכת X ל-א). מוצר במשקל = 1
+    // הכמות שנקנתה היא ה-"N יח'" האחרון בשורה (לפני המחיר); "12 יח" שמופיע קודם הוא גודל האריזה
+    const qtyTok = [...line.matchAll(/(?:^|\s)(\d{1,3})\s*יח'(?=\s|$)/g)].pop();
+    const qty = +(qtyTok?.[1] || line.match(/(?:^|\s)(\d{1,2})\s*[xX*×א](?=\s)/)?.[1] || 1);
+    let rest = line;
+    if (qtyTok) rest = rest.slice(0, qtyTok.index) + " " + rest.slice(qtyTok.index + qtyTok[0].length);
+    const name = rest.replace(priceRe, " ").replace(/-?\d+[.,]\d{1,2}(?![\d%])/g, " ").replace(/₪/g, " ")
+      .replace(/(?:^|\s)\d{8,14}(?=\s|$)/, " ").replace(/(?:^|\s)\d{1,2}\s*[xX*×א](?=\s)/, " ")
+      .replace(/\d+\.\d+\s*ק"ג/, " ").replace(/[‎‏]/g, "").replace(/\s+/g, " ").trim();
     if (name.replace(/[^א-תa-zA-Z]/g, "").length < 2 && !bc) continue;
     // בשורה עברית, מילה קצרה באותיות לטיניות היא בדרך כלל טעות קריאה ("אסם" שנקרא "DOR")
     const heb = (name.match(/[א-ת]{2,}/g) || []).length;
-    const clean = heb >= 2 ? name.split(" ").filter((w) => !/^[A-Za-z]{1,4}$/.test(w) || /^(L|XL|M|S)$/.test(w)).join(" ") : name;
-    items.push({ name: clean, price, qty, bc });
+    const clean = heb >= 2 ? name.split(" ").filter((w) => !/^[A-Za-z]{1,4}$/.test(w) || /^(L|XL|M|S|A\d|\d+BX)$/i.test(w)).join(" ") : name;
+    items.push({ name: clean, price, qty, bc: bc?.replace(/^0+/, ""), kg: /\d\.\d+\s*ק"ג/.test(line) });
   }
   return { items, total };
 }
@@ -1602,7 +1646,12 @@ function viewReceipt() {
     for (const it of items) {
       let cands = [];
       if (it.bc) { const p = await ask({ op: "lookup", barcode: it.bc.replace(/^0+/, "") }).catch(() => null); if (p) cands = [p]; }
-      if (!cands.length) cands = (await ask({ op: "search", term: it.name, limit: 3 }).catch(() => [])).slice(0, 3);
+      if (!cands.length) {
+        cands = await ask({ op: "search", term: it.name, limit: it.kg ? 40 : 3 }).catch(() => []);
+        // מוצר שנשקל בקופה (ירקות, פירות): קודם מוצרים שנמכרים לפי משקל ומקטגוריית פירות וירקות
+        if (it.kg) cands = cands.map((r) => [r, r[13] === 3 ? 0 : r[14] === 5 ? 1 : 2]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
+        cands = cands.slice(0, 3);
+      }
       it.cands = cands.map(fromRow); it.pick = it.cands.length ? 0 : -1;
     }
     const paid = total || items.reduce((s, it) => s + it.price, 0);
@@ -1620,7 +1669,10 @@ function viewReceipt() {
         state.basket = [];
         for (const it of items) if (it.pick >= 0) { const p = it.cands[it.pick]; remember(p); const ex = state.basket.find((b) => b.id === p.id); if (ex) ex.qty += it.qty; else state.basket.push({ id: p.id, name: p.name, image: p.image, manufacturer: p.manufacturer, qty: it.qty }); }
         save("basket", state.basket); renderCartCount(); renderDrawer();
-        sessionStorage.setItem("receiptPaid", String(items.filter((it) => it.pick >= 0).reduce((s, it) => s + it.price, 0)));
+        // כמה שולם על כל מוצר (לפי השורות בקבלה), להשוואה הוגנת מול כל סניף
+        const paidMap = {};
+        for (const it of items) if (it.pick >= 0) { const id = it.cands[it.pick].id; paidMap[id] = +((paidMap[id] || 0) + it.price).toFixed(2); }
+        sessionStorage.setItem("receiptPaidMap", JSON.stringify(paidMap));
         location.hash = "#/basket";
       });
     };
@@ -1656,7 +1708,7 @@ async function pdfText(file, msg) {
       const y = Math.round(it.transform[5] / 3);
       (rows.get(y) || rows.set(y, []).get(y)).push({ x: it.transform[4], s: it.str });
     }
-    for (const y of [...rows.keys()].sort((a, b) => b - a)) lines.push(rows.get(y).sort((a, b) => b.x - a.x).map((i) => i.s).join(" "));
+    for (const y of [...rows.keys()].sort((a, b) => b - a)) lines.push(fixPdfLine(rows.get(y).sort((a, b) => b.x - a.x).map((i) => i.s).join(" ")));
     if (n === 1 && lines.join("").replace(/\s/g, "").length < 20) {
       // אין טקסט בקובץ (סריקה): מציירים את העמוד וקוראים אותו כמו תמונה
       const vp = page.getViewport({ scale: 2.5 });
