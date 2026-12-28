@@ -787,3 +787,13 @@ html.a11y-font body, html.a11y-font button, html.a11y-font input { font-family: 
 .bar small { color: var(--muted); }
 @keyframes grow-up { from { transform: scaleY(0); } }
 @media (max-width: 720px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- עמודים ---------- */
+.pager { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin: 22px 0 6px; }
+.pager button { min-width: 42px; height: 42px; padding: 0 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); font-weight: 600; color: var(--text); transition: background .2s, transform .2s var(--spring); }
+.pager button:hover:not(:disabled) { border-color: var(--brand); transform: translateY(-1px); }
+.pager button.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+.pager button:disabled { opacity: .35; cursor: default; }
+.pager .gap { color: var(--muted); padding: 0 2px; }
+.pager-info { text-align: center; color: var(--muted); font-size: 13px; }
+@media (max-width: 720px) { .pager button { min-width: 38px; height: 38px; padding: 0 9px; font-size: 14px; } }

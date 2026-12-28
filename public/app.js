@@ -743,7 +743,7 @@ async function viewResults(term, cat = null) {
   let r;
   try { r = isCat ? await api("category", { cat }) : await api("search", { term, all: 1, ...locParams() }); } catch (e) { $("#rGrid").innerHTML = `<div class="card err">${esc(e.message)}</div>`; return; }
   if (location.hash !== myHash) return;
-  let items = r.items, chain = "", sort = "rel", shown = 40, diet = "";
+  let items = r.items, chain = "", sort = "rel", page = 0, diet = "";
   if (!items.length) {
     $("#rGrid").outerHTML = `<div class="card empty"><div class="big">🤔</div><h3>לא מצאנו מוצרים עבור "${esc(term)}"</h3><p>נסו מילה אחרת, שם מותג או ברקוד.</p></div>`;
     return;
@@ -758,7 +758,7 @@ async function viewResults(term, cat = null) {
   $("#rDiet").innerHTML = diets.length ? `<span class="muted diet-label">🥗 תזונה:</span>` + diets.map(([n, k]) => `<button class="chip" data-diet="${esc(n)}" aria-pressed="false">${esc(n)} <small>${k}</small></button>`).join("") : "";
   $("#rDiet").onclick = (e) => {
     const b = e.target.closest("[data-diet]"); if (!b) return;
-    diet = diet === b.dataset.diet ? "" : b.dataset.diet; shown = 40;
+    diet = diet === b.dataset.diet ? "" : b.dataset.diet; page = 0;
     $("#rDiet").querySelectorAll("[data-diet]").forEach((x) => { x.classList.toggle("on", x.dataset.diet === diet); x.setAttribute("aria-pressed", x.dataset.diet === diet); });
     draw();
   };
@@ -772,13 +772,16 @@ async function viewResults(term, cat = null) {
     if (sort === "name") list.sort((a, b) => a.name.localeCompare(b.name, "he"));
     if (sort === "maker") list.sort((a, b) => (a.manufacturer || "תתת").localeCompare(b.manufacturer || "תתת", "he") || a.priceMin - b.priceMin);
     $("#rCount").textContent = `${list.length.toLocaleString("he-IL")} מוצרים${r.nextFrom ? "+" : ""}`;
-    $("#rGrid").innerHTML = list.slice(0, shown).map(productCard).join("") +
-      (list.length > shown || r.nextFrom ? `<button class="ghost-btn show-more" id="rMore" style="grid-column:1/-1">עוד מוצרים ↓</button>` : "");
+    if (page * PAGE >= list.length) page = 0;
+    const lastPage = (page + 1) * PAGE >= list.length;
+    $("#rGrid").innerHTML = list.slice(page * PAGE, (page + 1) * PAGE).map(productCard).join("") +
+      `<div style="grid-column:1/-1">${pagerHTML(list.length, page)}${lastPage && r.nextFrom ? `<button class="ghost-btn show-more" id="rMore">עוד מוצרים ↓</button>` : ""}</div>`;
     $("#rGrid").onclick = async (e) => {
+      const pg = e.target.closest("[data-page]");
+      if (pg && !pg.disabled) { page = +pg.dataset.page; draw(); return toTop(); }
       if (e.target.closest("#rMore")) {
-        if (list.length > shown) { shown += 40; return draw(); }
         const more = await api("search", { term, from: r.nextFrom, ...locParams() });
-        items = items.concat(more.items); r.nextFrom = more.nextFrom; shown += 20; return draw();
+        items = items.concat(more.items); r.nextFrom = more.nextFrom; page++; draw(); return toTop();
       }
       const card = e.target.closest("[data-id]"); if (!card) return;
       const p = list.find((x) => x.id === card.dataset.id);
@@ -789,13 +792,13 @@ async function viewResults(term, cat = null) {
   };
   $("#rChains").onclick = (e) => {
     const b = e.target.closest("[data-c]"); if (!b) return;
-    chain = b.dataset.c; shown = 40;
+    chain = b.dataset.c; page = 0;
     $("#rChains").querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === b));
     draw();
   };
   $("#rSort").onclick = (e) => {
     const b = e.target.closest("[data-s]"); if (!b) return;
-    sort = b.dataset.s;
+    sort = b.dataset.s; page = 0;
     $("#rSort").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
     draw();
   };
@@ -1185,6 +1188,24 @@ function collapseChips(el, html, max = 8) {
   });
 }
 
+// ---------- עמודים: 24 מוצרים בעמוד, עם מספרי עמודים במקום גלילה אינסופית ----------
+const PAGE = 24;
+function pagerHTML(total, page) {
+  const pages = Math.ceil(total / PAGE);
+  if (pages <= 1) return "";
+  const nums = new Set([0, pages - 1, page - 1, page, page + 1].filter((n) => n >= 0 && n < pages));
+  if (page <= 2) [1, 2, 3].forEach((n) => n < pages && nums.add(n));
+  if (page >= pages - 3) [pages - 2, pages - 3, pages - 4].forEach((n) => n >= 0 && nums.add(n));
+  const list = [...nums].sort((a, b) => a - b);
+  let html = `<nav class="pager" aria-label="מעבר בין עמודים"><button type="button" data-page="${page - 1}" ${page ? "" : "disabled"} aria-label="העמוד הקודם">→ הקודם</button>`;
+  list.forEach((n, i) => {
+    if (i && n - list[i - 1] > 1) html += `<span class="gap">…</span>`;
+    html += `<button type="button" data-page="${n}" class="${n === page ? "on" : ""}" ${n === page ? `aria-current="page"` : ""} aria-label="עמוד ${n + 1}">${n + 1}</button>`;
+  });
+  return html + `<button type="button" data-page="${page + 1}" ${page < pages - 1 ? "" : "disabled"} aria-label="העמוד הבא">הבא ←</button></nav><div class="pager-info">עמוד ${page + 1} מתוך ${pages} · ${total.toLocaleString("he-IL")} מוצרים</div>`;
+}
+const toTop = () => (app.querySelector(".res-head") || app).scrollIntoView({ behavior: "smooth", block: "start" });
+
 // ---------- categories ----------
 const catTiles = (active = null) => CAT_ORDER.map((i, k) => `<a class="cat-tile ${i === active ? "on" : ""}" href="#/c/${i}" style="--i:${k}"><span>${CATS[i][1]}</span>${esc(CATS[i][0])}</a>`).join("");
 
@@ -1218,7 +1239,7 @@ async function viewDeals() {
     if (club && state.clubs != null && !state.clubs.includes(d.chain)) continue;
     if (!best.has(bc) || best.get(bc).pct < pct) best.set(bc, d);
   }
-  let items = [...best.values()], chain = "", sort = "pct";
+  let items = [...best.values()], chain = "", sort = "pct", page = 0;
   if (!items.length) { $("#dGrid").outerHTML = `<div class="card empty"><div class="big">🔍</div><h3>לא מצאנו מבצעים חזקים באזור הזה כרגע</h3><p>נסו רדיוס גדול יותר או "כל הארץ".</p></div>`; return; }
   const counts = new Map(); for (const d of items) counts.set(d.chain, (counts.get(d.chain) || 0) + 1);
   collapseChips($("#dChains"), [`<button class="chip on" data-c="">כל הרשתות</button>`, ...[...counts].sort((a, b) => b[1] - a[1]).map(([c, n]) => `<button class="chip" data-c="${esc(c)}">${chainTag(c, "xs")} <small>${n}</small></button>`)].join(""));
@@ -1228,7 +1249,8 @@ async function viewDeals() {
     const list = items.filter((d) => !chain || d.chain === chain);
     list.sort(sort === "save" ? (a, b) => (b.reg - b.sale) - (a.reg - a.sale) : sort === "km" ? (a, b) => (a.km ?? 99) - (b.km ?? 99) || b.pct - a.pct : (a, b) => b.pct - a.pct);
     $("#dCount").textContent = `${list.length} מבצעים`;
-    $("#dGrid").innerHTML = list.slice(0, 120).map((d, i) => `
+    if (page * PAGE >= list.length) page = 0;
+    $("#dGrid").innerHTML = list.slice(page * PAGE, (page + 1) * PAGE).map((d, i) => `
       <article class="pcard deal" data-id="${esc(d.bc)}" style="--i:${Math.min(i, 16)}">
         <div class="pc-top">${img(dealImg(d), "pc-img", d.info[0])}<span class="deal-pct">-${Math.round(d.pct * 100)}%</span>${d.info[2] ? `<span class="pc-size">${esc(d.info[2])}</span>` : ""}</div>
         <h3 class="pc-name">${esc(d.info[0])}</h3>
@@ -1241,9 +1263,11 @@ async function viewDeals() {
           <div class="pc-unit">${d.minQty > 1 ? `בקנייה של ${d.minQty} יח'` : "ליחידה"}${d.club ? " · מועדון" : ""}${d.until ? ` · עד ${d.until}` : ""}</div>
           ${d.cond ? `<div class="pc-cond">מותנה בקנייה מעל ${ils(d.cond)}</div>` : ""}
         </div><button class="s-add" data-add title="הוספה לסל" aria-label="הוספה לסל">＋</button></div>
-      </article>`).join("");
+      </article>`).join("") + `<div style="grid-column:1/-1">${pagerHTML(list.length, page)}</div>`;
   };
   $("#dGrid").onclick = (e) => {
+    const pg = e.target.closest("[data-page]");
+    if (pg && !pg.disabled) { page = +pg.dataset.page; draw(); return toTop(); }
     if (e.target.closest(".nav-links")) return;
     const card = e.target.closest("[data-id]"); if (!card) return;
     const d = best.get(card.dataset.id);
@@ -1252,8 +1276,8 @@ async function viewDeals() {
     if (!state.meta[d.bc]) state.meta[d.bc] = p;
     location.hash = "#/p/" + encodeURIComponent(d.bc);
   };
-  $("#dChains").onclick = (e) => { const b = e.target.closest("[data-c]"); if (!b) return; chain = b.dataset.c; $("#dChains").querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === b)); draw(); };
-  $("#dSort").onclick = (e) => { const b = e.target.closest("[data-s]"); if (!b) return; sort = b.dataset.s; $("#dSort").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); draw(); };
+  $("#dChains").onclick = (e) => { const b = e.target.closest("[data-c]"); if (!b) return; chain = b.dataset.c; page = 0; $("#dChains").querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === b)); draw(); };
+  $("#dSort").onclick = (e) => { const b = e.target.closest("[data-s]"); if (!b) return; sort = b.dataset.s; page = 0; $("#dSort").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); draw(); };
   draw();
 }
 
@@ -1707,7 +1731,7 @@ async function drawAlternatives(el, id) {
   const mineUnit = me.per ? (state.loc ? null : myBest / me.per) : null;
   list.sort((a, b) => (perU(priceOf(a), a) ?? 1e9) - (perU(priceOf(b), b) ?? 1e9) || priceOf(a) - priceOf(b));
   const IMG_ALT = (p) => img(p.image, "pc-img", p.name);
-  el.innerHTML = `<h2 class="section-title">💡 מוצרים דומים <span class="count">· ${state.loc ? `המחירים ${esc(inArea("בכל הארץ"))}` : "המחיר הזול בארץ"}</span></h2>
+  el.innerHTML = `<h2 class="section-title">💡 מוצרים דומים <span class="count">· ${state.loc ? `המחירים ${inArea("בכל הארץ")}` : "המחיר הזול בארץ"}</span></h2>
     <div class="alt-row">${list.slice(0, 8).map((p, i) => {
       const u = perU(priceOf(p), p), cheaper = u != null && me.per && u < (myBest / me.per) * 0.95;
       return `<article class="pcard alt-card" data-id="${esc(p.id)}" style="--i:${i}">
