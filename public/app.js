@@ -1042,12 +1042,13 @@ async function viewBasket() {
 }
 
 // ---------- 🔁 החלפה במוצר דומה כשחסר בסניף ----------
-// לכל מוצר בסל: עד 4 מוצרים דומים (אותו סוג, גודל קרוב), עם המחירים שלהם באזור. בסניף שחסר בו המוצר
+// לכל מוצר בסל: כמה מוצרים דומים (אותו סוג, גודל קרוב), עם המחירים שלהם באזור. בסניף שחסר בו המוצר
 // נכנס במקומו הדומה הראשון שיש בסניף, ומסומן "הוחלף"
 let basketSubs = {};
 async function loadSubs() {
   basketSubs = {};
   const sizeOf = (d) => (d?.per > 0 ? { per: d.per, unit: d.unit } : null);
+  const areaChains = new Set(Object.values(basketData || {}).flatMap((d) => (d.stores || []).map((s) => s.chain)));
   await Promise.all(state.basket.map(async (item) => {
     const me = sizeOf(basketData[item.id]) || sizeOf(state.meta[item.id]);
     let cands = [];
@@ -1057,7 +1058,18 @@ async function loadSubs() {
       if (!me || !(p.per > 0) || p.unit !== me.unit) return i + 50;
       return i + Math.abs(Math.log(p.per / me.per)) * 20;
     };
-    cands = cands.map((p, i) => [p, score(p, i)]).filter(([p]) => !me || !(p.per > 0) || Math.abs(Math.log(p.per / me.per)) < 0.7).sort((a, b) => a[1] - b[1]).slice(0, 20).map(([p]) => p);
+    cands = cands.map((p, i) => [p, score(p, i)]).filter(([p]) => !me || !(p.per > 0) || Math.abs(Math.log(p.per / me.per)) < 0.7).sort((a, b) => a[1] - b[1]).slice(0, 30).map(([p]) => p);
+    // בחירה מוקדמת בלי להוריד מחירים (רשימת הרשתות של כל מוצר כבר באינדקס): הדומה ביותר, ואחריו רק מוצרים
+    // שנמכרים ברשתות שבהן המוצר שלי חסר. חוסך מאות הורדות ומונע תקיעה בטלפון
+    const chainsHave = new Set((basketData[item.id]?.stores || []).map((s) => s.chain));
+    const lack = new Set([...areaChains].filter((c) => !chainsHave.has(c)));
+    const pick = cands.slice(0, 2);
+    for (const p of pick) for (const c of p.chainList) lack.delete(c);
+    for (const p of cands.slice(2)) {
+      if (!lack.size || pick.length >= 7) break;
+      if (p.chainList.some((c) => lack.has(c))) { pick.push(p); for (const c of p.chainList) lack.delete(c); }
+    }
+    cands = pick;
     const withPrices = (await Promise.all(cands.map((p) => getPrices(p.id).then((data) => ({ p, byKey: new Map(data.stores.map((s) => [s.key, s])) }), () => null)))).filter(Boolean);
     // סדר ההחלפה: הדומה ביותר קודם, ואחריו בכל פעם המוצר שמכסה הכי הרבה סניפים שעדיין חסר בהם
     // (כך גם סניף שמוכר רק "סוכר 1 ק"ג" בלי "לבן" יקבל תחליף)
@@ -1762,10 +1774,16 @@ function viewReceipt() {
       let cands = [];
       if (it.bc) { const p = await ask({ op: "lookup", barcode: it.bc.replace(/^0+/, "") }).catch(() => null); if (p) cands = [p]; }
       if (!cands.length) {
-        cands = await ask({ op: "search", term: it.name, limit: it.kg ? 40 : 3 }).catch(() => []);
-        // מוצר שנשקל בקופה (ירקות, פירות): קודם מוצרים שנמכרים לפי משקל ומקטגוריית פירות וירקות
-        if (it.kg) cands = cands.map((r) => [r, r[13] === 3 ? 0 : r[14] === 5 ? 1 : 2]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
-        cands = cands.slice(0, 3);
+        cands = await ask({ op: "search", term: it.name, limit: it.kg ? 300 : 12 }).catch(() => []);
+        // בלי ברקוד, בוחרים לפי המחיר ששולם: המוצר שטווח המחירים שלו הכי קרוב למחיר ליחידה בקבלה
+        // ("עגבניה" ב-5.90 לק"ג היא עגבנייה רגילה, לא "עגבניה מגי" ב-13.90). מוצר שנשקל בקופה: קודם מוצרים שנמכרים לפי ק"ג
+        const paidUnit = it.price / (it.qty || 1);
+        const off = (r) => (paidUnit >= r[5] && paidUnit <= r[6] ? 0 : Math.min(2, Math.min(Math.abs(paidUnit - r[5]), Math.abs(paidUnit - r[6])) / paidUnit));
+        const words = it.name.split(" ").length;
+        const score = (r, i) => it.kg
+          ? (r[13] === 3 ? 0 : r[14] === 5 ? 3 : 6) + off(r) * 2 + Math.abs(r[1].split(" ").length - words) * 0.15 + i * 0.005
+          : i * 0.25 + off(r);
+        cands = cands.map((r, i) => [r, score(r, i)]).sort((a, b) => a[1] - b[1]).map((x) => x[0]).slice(0, 3);
       }
       it.cands = cands.map(fromRow); it.pick = it.cands.length ? 0 : -1;
     }
