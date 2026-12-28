@@ -1389,6 +1389,8 @@ async function openScanner() {
   dlg.innerHTML = `<div class="modal-inner">
     <h2>📷 סריקת ברקוד</h2><p class="muted">כוונו את המצלמה לברקוד שעל המוצר</p>
     <div class="scan-box"><video playsinline muted autoplay></video><i class="scan-line"></i></div>
+    <label class="btn dark block photo-btn">📸 צילום המוצר (גם בלי ברקוד)<input type="file" accept="image/*" capture="environment" id="scanPhoto" hidden></label>
+    <div id="photoResult"></div>
     <div class="field"><input id="scanManual" inputmode="numeric" autocomplete="off" placeholder="או הקלידו את המספר שמתחת לברקוד"></div>
     <button class="ghost-btn" type="button" id="scanClose">סגירה</button></div>`;
   document.body.append(dlg);
@@ -1410,6 +1412,12 @@ async function openScanner() {
   dlg.addEventListener("close", cleanup);
   dlg.querySelector("#scanClose").onclick = () => { cleanup(); dlg.close(); dlg.remove(); };
   dlg.querySelector("#scanManual").addEventListener("keydown", (e) => { if (e.key === "Enter") done(e.target.value); });
+  dlg.querySelector("#scanPhoto").addEventListener("change", (e) => {
+    const file = e.target.files?.[0]; if (!file) return;
+    stream?.getTracks().forEach((t) => t.stop()); try { reader?.reset(); } catch {}
+    dlg.querySelector(".scan-box")?.remove();
+    identifyPhoto(file, dlg.querySelector("#photoResult"), done, () => { cleanup(); dlg.close(); dlg.remove(); });
+  });
   try {
     if ("BarcodeDetector" in window) {
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
@@ -1430,6 +1438,51 @@ async function openScanner() {
     dlg.querySelector(".scan-box").innerHTML = `<p class="muted" style="padding:24px">אין גישה למצלמה. אפשר להקליד את מספר הברקוד למטה.</p>`;
     dlg.querySelector("#scanManual").focus();
   }
+}
+
+// ---------- זיהוי מוצר מצילום ----------
+// 1) ברקוד בתמונה (מדויק). 2) קריאת הטקסט שעל האריזה (Tesseract, קוד פתוח, רץ בטלפון) וחיפוש חכם לפיו
+const OCR_JUNK = /^(ערכים|תזונתיים|רכיבים|מכיל|עלול|להכיל|יצרן|יבואן|מיוצר|ישראל|בע"מ|בעמ|תאריך|לשימוש|עד|אחסון|לאחר|הפתיחה|שמור|במקום|קריר|ויבש|כשר|כשרות|net|wt|ingredients)$/i;
+async function identifyPhoto(file, box, onBarcode, closeAll) {
+  const url = URL.createObjectURL(file);
+  box.innerHTML = `<div class="photo-wrap"><img src="${url}" alt="הצילום שלכם"><div class="photo-status"><span class="spin"></span> <span id="ocrMsg">מחפש ברקוד בתמונה…</span></div></div>`;
+  const msg = (t) => { const m = box.querySelector("#ocrMsg"); if (m) m.textContent = t; };
+  // ברקוד בתמונה
+  try {
+    if ("BarcodeDetector" in window) {
+      const bmp = await createImageBitmap(file);
+      const r = await new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e"] }).detect(bmp);
+      if (r[0]?.rawValue) return onBarcode(r[0].rawValue);
+    } else {
+      if (!window.ZXing) await loadScript("https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js");
+      const res = await new ZXing.BrowserMultiFormatReader().decodeFromImageUrl(url).catch(() => null);
+      if (res) return onBarcode(res.getText());
+    }
+  } catch {}
+  // קריאת הטקסט
+  msg("קורא את הטקסט שעל האריזה… (בפעם הראשונה זה לוקח כמה שניות)");
+  let text = "";
+  try {
+    if (!window.Tesseract) await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js");
+    const r = await Tesseract.recognize(file, "heb+eng", { logger: (m) => m.status === "recognizing text" && msg(`קורא את הטקסט… ${Math.round(m.progress * 100)}%`) });
+    text = r.data.text || "";
+  } catch { msg("לא הצלחנו לקרוא את התמונה. נסו לצלם שוב, קרוב יותר ובאור טוב."); return; }
+  // ניקוי: מילים בעברית/אנגלית ומספרים (גודל אריזה), בלי מילים כלליות מהתווית
+  const words = [...new Set(text.replace(/[^֐-׿a-zA-Z0-9%'" ]+/g, " ").split(/\s+/)
+    .filter((w) => ((w.length > 1 && !/^\d+$/.test(w)) || /^\d{2,4}$/.test(w)) && !OCR_JUNK.test(w)))].slice(0, 12);
+  const show = async (q) => {
+    const hits = q.trim().length > 1 ? (await ask({ op: "search", term: q, limit: 12 }).catch(() => [])).slice(0, 6).map(fromRow) : [];
+    box.innerHTML = `<div class="photo-wrap small"><img src="${url}" alt="הצילום שלכם"></div>
+      <label class="muted" for="ocrText">זיהינו את המילים (אפשר לתקן וללחוץ Enter):</label>
+      <div class="field" style="margin:6px 0"><input id="ocrText" value="${esc(q)}"></div>
+      ${hits.length ? `<p class="muted" style="margin:6px 0">איזה מהמוצרים האלה צילמתם?</p><div class="alert-list">${hits.map((p) => `
+        <a class="alert-item" href="#/p/${esc(p.id)}" data-pick="${esc(p.id)}">${img(p.image, "s-img", p.name)}
+          <span class="ai-main"><b>${esc(p.name)}</b><span class="ai-drop">${esc([p.size, p.manufacturer].filter(Boolean).join(" · "))} · החל מ-<b>${ils(p.priceMin)}</b></span></span></a>`).join("")}</div>`
+        : `<p class="muted">לא מצאנו מוצר מתאים. נסו לתקן את המילים למעלה (למשל רק שם המותג והמוצר), או לצלם שוב מקרוב.</p>`}`;
+    box.querySelector("#ocrText").addEventListener("keydown", (e) => { if (e.key === "Enter") show(e.target.value); });
+    box.querySelector(".alert-list")?.addEventListener("click", (e) => { const a = e.target.closest("[data-pick]"); if (a) { remember(hits.find((p) => p.id === a.dataset.pick)); closeAll(); } });
+  };
+  await show(words.join(" "));
 }
 
 // ---------- cheaper alternatives ----------
