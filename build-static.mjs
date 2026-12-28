@@ -66,7 +66,9 @@ put("stores.json", {
   // [sid, אינדקס רשת, שם, כתובת, עיר, אונליין, מזרח, צפון (מיקום מדויק של הסניף, אם ידוע)]
   stores: stores.map((s) => {
     const g = storeGeo[`${s.chain_id}:${s.store_id}`];
-    return [s.sid, chainIdx.get(s.chain_id), s.name, s.address, s.city, ONLINE.test(s.name + " " + s.sub_chain) ? 1 : 0, ...(g ? g : [])];
+    // יש רשתות שכותבות "unknown" במקום כתובת
+    const address = /^(unknown|null|none|n\/a|לא ידוע|-+|0)$/i.test((s.address || "").trim()) ? "" : s.address;
+    return [s.sid, chainIdx.get(s.chain_id), s.name, address, s.city, ONLINE.test(s.name + " " + s.sub_chain) ? 1 : 0, ...(g ? g : [])];
   }),
 });
 // [עיר, סניפים, רשתות, מזרח, צפון] (ק"מ ברשת ישראל, לחישוב "עד X ק"מ")
