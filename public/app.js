@@ -139,7 +139,7 @@ const staticApi = {
   },
 };
 // שורה מהאינדקס (ראו search-worker.js) → אובייקט מוצר
-const fromRow = (p) => ({ v: 2, id: p[0], barcode: p[0], name: p[1], manufacturer: p[2], stores: p[3], chains: p[4], priceMin: p[5], priceMax: p[6], image: p[8],
+const fromRow = (p) => ({ v: 2, id: p[0], barcode: p[0], name: p[1], alias: p[7] || "", manufacturer: p[2], stores: p[3], chains: p[4], priceMin: p[5], priceMax: p[6], image: p[8],
   cheapChain: p[9] || "", chainList: p[10] || [], size: p[11] || "", per: p[12] || 0, unit: p[13] || 0, cat: p[14] ?? -1, saleMin: p[15] || 0 });
 // שמות הקטגוריות (אותו סדר כמו CATEGORIES ב-lib/names.mjs)
 const CATS = [["תינוקות", "👶"], ["חיות מחמד", "🐶"], ["ניקיון ונייר", "🧻"], ["טיפוח ופארם", "🧴"], ["יין ואלכוהול", "🍷"], ["פירות וירקות", "🍎"], ["משקאות", "🥤"],
@@ -457,6 +457,7 @@ function setupLoc() {
 
 // ---------- basket ----------
 function addToBasket(p, qty = 1, fromEl) {
+  sessionStorage.removeItem("receiptPaid"); // הסל השתנה: ההשוואה לקבלה כבר לא רלוונטית
   remember(p);
   const ex = state.basket.find((b) => b.id === p.id);
   if (ex) ex.qty += qty;
@@ -510,6 +511,7 @@ function setQty(id, qty) {
 }
 
 function removeItem(id, el) {
+  sessionStorage.removeItem("receiptPaid");
   const go = () => {
     state.basket = state.basket.filter((b) => b.id !== id);
     save("basket", state.basket);
@@ -546,6 +548,8 @@ function renderDrawer() {
     <div class="drawer-tools">
       <a class="ghost-btn" href="#/shop" id="goShop">🛒 מצב קנייה</a>
       <a class="ghost-btn" href="#/lists" id="goLists">📂 הרשימות שלי</a>
+      <button class="ghost-btn" id="voiceBtn">🗣️ הוספה בקול</button>
+      <a class="ghost-btn" href="#/receipt" id="goReceipt">🧾 סריקת קבלה</a>
       <button class="ghost-btn" id="waBasket">📤 וואטסאפ</button>
       <button class="ghost-btn" id="shareBasket">🔗 שיתוף</button>
       <button class="ghost-btn" id="clearBtn">ריקון הסל</button>
@@ -565,7 +569,8 @@ function setupDrawer() {
       if (b.dataset.act === "dec") it.qty > 1 ? setQty(id, it.qty - 1) : removeItem(id, row);
       if (b.dataset.act === "del") removeItem(id, row);
     }
-    if (e.target.closest("#goShop, #goLists")) openDrawer(false);
+    if (e.target.closest("#goShop, #goLists, #goReceipt")) openDrawer(false);
+    if (e.target.closest("#voiceBtn")) { openDrawer(false); voiceAdd(); }
     if (e.target.closest("#waBasket")) waShare(null);
     if (e.target.closest("#shareBasket")) share("הסל שלי", `רשימת קניות (${state.basket.length} מוצרים) · איפה הכי זול`, basketLink());
     if (e.target.closest("#compareBtn")) { openDrawer(false); location.hash = "#/basket"; }
@@ -672,6 +677,13 @@ function viewHome() {
       ${searchHTML(true)}
       <div class="quick">${QUICK.map((q, i) => `<button class="chip" data-quick="${esc(q)}" style="--i:${i}">${esc(q)}</button>`).join("")}</div>
     </section>
+    <div id="fixedCard"></div>
+    <div class="tools-row fade-up" style="--i:2">
+      <a class="tool" href="#/receipt"><span>🧾</span>סריקת קבלה</a>
+      <button class="tool" type="button" id="homeVoice"><span>🗣️</span>הוספה בקול</button>
+      <a class="tool" href="#/lists"><span>📂</span>הרשימות שלי</a>
+      <a class="tool" href="#/savings"><span>📊</span>כמה חסכתי</a>
+    </div>
     <a class="deals-banner fade-up" href="#/deals" style="--i:2">
       <span class="db-emoji">🔥</span>
       <span><b>המציאות ${inArea("של היום")}</b><small>המבצעים עם ההנחה הכי גדולה באזור שלכם, מתעדכן כל שעה</small></span>
@@ -688,6 +700,8 @@ function viewHome() {
   setupSearch();
   if (!state.loc && !load("locAsked", false)) setTimeout(openLoc, 600);
   showDropsBanner();
+  $("#homeVoice")?.addEventListener("click", voiceAdd);
+  if (window.SAL_STATIC) fixedBasketCard($("#fixedCard"));
 }
 
 // ---------- results page: all the products for a search ----------
@@ -719,6 +733,7 @@ async function viewResults(term, cat = null) {
     <div class="res-head fade-up"><h1>${isCat ? `${CATS[cat][1]} ${esc(CATS[cat][0])}` : `תוצאות עבור "${esc(term)}"`}</h1><span class="count" id="rCount"></span></div>
     <div class="res-bar">
       <div class="filters" id="rChains"></div>
+      <div class="filters diet-row" id="rDiet"></div>
       <div class="sort" id="rSort">
         <button class="on" data-s="rel">הכי מתאים</button><button data-s="price">מחיר</button><button data-s="unit">ל-100 גרם/מ"ל</button><button data-s="pop">הכי נפוץ</button><button data-s="name">א-ב</button><button data-s="maker">יצרן</button>
       </div>
@@ -728,7 +743,7 @@ async function viewResults(term, cat = null) {
   let r;
   try { r = isCat ? await api("category", { cat }) : await api("search", { term, all: 1, ...locParams() }); } catch (e) { $("#rGrid").innerHTML = `<div class="card err">${esc(e.message)}</div>`; return; }
   if (location.hash !== myHash) return;
-  let items = r.items, chain = "", sort = "rel", shown = 40;
+  let items = r.items, chain = "", sort = "rel", shown = 40, diet = "";
   if (!items.length) {
     $("#rGrid").outerHTML = `<div class="card empty"><div class="big">🤔</div><h3>לא מצאנו מוצרים עבור "${esc(term)}"</h3><p>נסו מילה אחרת, שם מותג או ברקוד.</p></div>`;
     return;
@@ -738,9 +753,19 @@ async function viewResults(term, cat = null) {
   for (const p of items) for (const c of p.chainList || []) counts.set(c, (counts.get(c) || 0) + 1);
   const chainsHere = [...counts].sort((a, b) => b[1] - a[1]);
   collapseChips($("#rChains"), chainsHere.length ? [`<button class="chip on" data-c="">כל הרשתות</button>`, ...chainsHere.map(([c, n]) => `<button class="chip" data-c="${esc(c)}">${chainTag(c, "xs")} <small>${n}</small></button>`)].join("") : "");
+  // סינון לפי תזונה: רק אפשרויות שיש להן מוצרים בתוצאות
+  const diets = DIETS.map(([n, re]) => [n, items.filter((p) => re.test(`${p.name} ${p.alias || ""}`)).length]).filter(([, k]) => k > 0);
+  $("#rDiet").innerHTML = diets.length ? `<span class="muted diet-label">🥗 תזונה:</span>` + diets.map(([n, k]) => `<button class="chip" data-diet="${esc(n)}" aria-pressed="false">${esc(n)} <small>${k}</small></button>`).join("") : "";
+  $("#rDiet").onclick = (e) => {
+    const b = e.target.closest("[data-diet]"); if (!b) return;
+    diet = diet === b.dataset.diet ? "" : b.dataset.diet; shown = 40;
+    $("#rDiet").querySelectorAll("[data-diet]").forEach((x) => { x.classList.toggle("on", x.dataset.diet === diet); x.setAttribute("aria-pressed", x.dataset.diet === diet); });
+    draw();
+  };
 
   const draw = () => {
-    let list = chain ? items.filter((p) => p.chainList?.includes(chain)) : items.slice();
+    const dre = diet && DIETS.find((d) => d[0] === diet)[1];
+    let list = items.filter((p) => (!chain || p.chainList?.includes(chain)) && (!dre || dre.test(`${p.name} ${p.alias || ""}`)));
     if (sort === "price") list.sort((a, b) => a.priceMin - b.priceMin);
     if (sort === "pop") list.sort((a, b) => b.chains - a.chains || b.stores - a.stores);
     if (sort === "unit") list.sort((a, b) => (a.per && a.unit < 2 ? a.priceMin / a.per : Infinity) - (b.per && b.unit < 2 ? b.priceMin / b.per : Infinity) || a.priceMin - b.priceMin);
@@ -1078,6 +1103,12 @@ function renderBasketResults(animate) {
       <div class="save-banner" style="${anim}"><div class="big">💸</div><div>בסופר הכי משתלם תחסכו <b>${ils(worst.total - best.total)}</b> לעומת היקר ביותר (${esc(worst.chain)}).
       ${splitOk && split < best.total - 0.5 ? `<br><span class="muted">ואם תפצלו בין כמה סופרים, הסל יעלה ${ils(split)}.</span>` : ""}</div></div>` : ""}
     ${(() => {
+      const paid = +sessionStorage.getItem("receiptPaid") || 0;
+      if (!paid || !best) return "";
+      const diff = paid - best.total;
+      return `<div class="save-banner fade-up" style="${anim}"><div class="big">🧾</div><div>בקבלה שילמתם <b>${ils(paid)}</b>. ${diff > 0.5 ? `ב${esc(best.chain)} אותו סל עולה ${ils(best.total)}, כלומר <b>חיסכון של ${ils(diff)}</b>.` : "שילמתם מחיר טוב! לא מצאנו סל זול יותר באזור."}</div></div>`;
+    })()}
+    ${(() => {
       const pr = n > 1 && best && !best.missing ? bestPair() : null;
       if (!pr || pr.total > best.total - 1) return "";
       return `<div class="pair-card fade-up" style="${anim}">
@@ -1125,7 +1156,7 @@ function renderBasketResults(animate) {
   };
   $("#bRows")?.addEventListener("click", (e) => {
     const sh = e.target.closest("[data-shop]"), wa = e.target.closest("[data-wa]");
-    if (sh) { shopStore = list[+sh.dataset.shop]; location.hash = "#/shop"; return; }
+    if (sh) { const full = list.filter((x) => !x.missing); shopStore = { ...list[+sh.dataset.shop], avg: full.length ? full.reduce((a, x) => a + x.total, 0) / full.length : null }; location.hash = "#/shop"; return; }
     if (wa) return waShare(list[+wa.dataset.wa]);
     if (e.target.closest(".nav-links, .shop-here")) return;
     const r = e.target.closest("[data-row]"); if (r) toggleBreak(+r.dataset.row);
@@ -1252,7 +1283,7 @@ function viewLists() {
       <div class="row" style="--i:${i}">
         <div class="rank">📝</div>
         <div class="r-main"><div class="r-chain">${esc(l.name)}</div><div class="r-store">${l.items.length} מוצרים · נשמרה ${new Date(l.saved).toLocaleDateString("he-IL")}</div></div>
-        <div class="list-actions"><button class="btn" data-load="${i}">לסל</button><button class="ghost-btn" data-del="${i}">מחיקה</button></div>
+        <div class="list-actions"><button class="btn" data-load="${i}">לסל</button><button class="chip ${l.fixed ? "on" : ""}" data-fix="${i}" title="הסל הקבוע: נבדוק כל שבוע איפה הכי זול">📌 ${l.fixed ? "קבוע" : "לקבוע"}</button><button class="ghost-btn" data-del="${i}">מחיקה</button></div>
       </div>`).join("") : `<div class="card empty"><div class="big">📝</div><h3>עוד אין רשימות שמורות</h3><p>בנו סל, תנו לו שם ושמרו. בפעם הבאה הוא יחכה לכם כאן בלחיצה אחת.</p></div>`}</div>`;
   $("#listSave")?.addEventListener("click", () => {
     const name = $("#listName").value.trim() || `רשימה ${state.lists.length + 1}`;
@@ -1260,7 +1291,8 @@ function viewLists() {
     save("lists", state.lists); toast(`💾 "${name}" נשמרה`); viewLists();
   });
   app.querySelector(".rows").addEventListener("click", (e) => {
-    const ld = e.target.closest("[data-load]"), del = e.target.closest("[data-del]");
+    const ld = e.target.closest("[data-load]"), del = e.target.closest("[data-del]"), fx = e.target.closest("[data-fix]");
+    if (fx) { const i = +fx.dataset.fix, on = !state.lists[i].fixed; state.lists.forEach((l) => (l.fixed = false)); state.lists[i].fixed = on; save("lists", state.lists); toast(on ? "📌 זה הסל הקבוע שלכם. בעמוד הבית תראו איפה הכי זול לקנות אותו" : "בוטל"); return viewLists(); }
     if (ld) { state.basket = state.lists[+ld.dataset.load].items.map((b) => ({ ...b })); save("basket", state.basket); renderCartCount(); renderDrawer(); toast("🧺 הרשימה נטענה לסל"); openDrawer(true); }
     if (del) { state.lists.splice(+del.dataset.del, 1); save("lists", state.lists); viewLists(); }
   });
@@ -1294,6 +1326,7 @@ function viewShop() {
         </button>`).join("") || `<div class="card empty"><div class="big">🧺</div><h3>הסל ריק</h3></div>`}</div>
       <div class="shop-actions">
         <button class="btn" id="shopWa">📤 שליחה בוואטסאפ</button>
+        ${shopStore?.avg ? `<button class="btn dark" id="shopFinish">✓ סיימתי את הקנייה</button>` : ""}
         <button class="ghost-btn" id="shopReset">התחלה מחדש</button>
       </div>`;
   };
@@ -1301,6 +1334,14 @@ function viewShop() {
   app.onclick = (e) => {
     const it = e.target.closest(".shop-item");
     if (it) { const id = it.dataset.id; done[id] ? delete done[id] : (done[id] = true); save("shopDone", done); navigator.vibrate?.(15); draw(); }
+    if (e.target.closest("#shopFinish")) {
+      const saved = Math.max(0, shopStore.avg - shopStore.total);
+      state.savings.push({ t: Date.now(), chain: shopStore.chain, store: shopStore.store, total: shopStore.total, saved: +saved.toFixed(2) });
+      save("savings", state.savings);
+      for (const k in done) delete done[k]; save("shopDone", done);
+      toast(saved > 0.5 ? `🎉 כל הכבוד! חסכתם ${ils(saved)} בקנייה הזו` : "✓ הקנייה נשמרה");
+      location.hash = "#/savings"; return;
+    }
     if (e.target.closest("#shopReset")) { for (const k in done) delete done[k]; save("shopDone", done); draw(); }
     if (e.target.closest("#shopWa")) waShare(shopStore);
   };
@@ -1485,6 +1526,165 @@ async function identifyPhoto(file, box, onBarcode, closeAll) {
   await show(words.join(" "));
 }
 
+// ---------- 🧾 סריקת קבלה ----------
+// קבלה מודפסת בטקסט פשוט, ולכן קריאת טקסט בטלפון (Tesseract) עובדת עליה היטב. כל שורה עם מחיר → מוצר אצלנו
+const RCPT_SKIP = /סה"?כ|סך הכל|לתשלום|מע"?מ|עודף|אשראי|מזומן|ויזה|מאסטר|כרטיס|תודה|קופה|קופאי|עסקה|חשבונית|ח\.?פ|עוסק|טלפון|טל[':.]|כתובת|סניף|תאריך|שעה|חיסכון|נקודות|יתרה|זיכוי|שובר|קבלה/;
+function parseReceipt(text) {
+  const items = []; let total = 0;
+  for (let line of text.split("\n")) {
+    line = line.replace(/[|_~=]/g, " ").replace(/\s+/g, " ").trim();
+    if (line.length < 3) continue;
+    // מחיר בסוף השורה; קריאת הטקסט לפעמים מפספסת ספרה אחרי הנקודה ("5.0" במקום "5.90")
+    const prices = [...line.matchAll(/(-?\d{1,4}[.,]\d{1,2})(?![\d%])/g)].map((m) => +m[1].replace(",", "."));
+    if (/לתשלום|סה"?כ|סך הכל/.test(line) && prices.length) total = Math.max(total, prices[prices.length - 1]);
+    if (!prices.length || RCPT_SKIP.test(line)) continue;
+    const price = prices[prices.length - 1];
+    if (!(price > 0) || price > 500) continue;
+    const bc = line.match(/(?:^|\s)(\d{8,13})(?:\s|$)/)?.[1];
+    // כמות: "2 X" (קריאת הטקסט לפעמים הופכת X ל-א)
+    const qty = +(line.match(/(?:^|\s)(\d{1,2})\s*[xX*×א](?=\s)/)?.[1] || 1);
+    const name = line.replace(/-?\d+[.,]\d{1,2}(?![\d%])/g, " ").replace(/(?:^|\s)\d{8,13}(?=\s|$)/, " ").replace(/(?:^|\s)\d{1,2}\s*[xX*×א](?=\s)/, " ").replace(/[‎‏]/g, "").replace(/\s+/g, " ").trim();
+    if (name.replace(/[^א-תa-zA-Z]/g, "").length < 2 && !bc) continue;
+    // בשורה עברית, מילה קצרה באותיות לטיניות היא בדרך כלל טעות קריאה ("אסם" שנקרא "DOR")
+    const heb = (name.match(/[א-ת]{2,}/g) || []).length;
+    const clean = heb >= 2 ? name.split(" ").filter((w) => !/^[A-Za-z]{1,4}$/.test(w) || /^(L|XL|M|S)$/.test(w)).join(" ") : name;
+    items.push({ name: clean, price, qty, bc });
+  }
+  return { items, total };
+}
+function viewReceipt() {
+  app.innerHTML = `
+    <div class="res-head fade-up" style="margin-top:24px"><h1>🧾 סריקת קבלה</h1></div>
+    <p class="muted">צלמו קבלה מהסופר, ונראה לכם כמה אותו סל היה עולה בסופרים אחרים באזור. הקריאה נעשית בטלפון, והקבלה לא נשלחת לשום מקום.</p>
+    <label class="btn block photo-btn" style="max-width:420px">📸 צילום או בחירת קבלה<input type="file" accept="image/*" capture="environment" id="rcptFile" hidden></label>
+    <p class="muted" style="font-size:13px">טיפ: צלמו ישר, באור טוב, כשהקבלה ממלאת את המסך. קבלה ארוכה אפשר לצלם בשני חלקים.</p>
+    <div id="rcptOut"></div>`;
+  $("#rcptFile").addEventListener("change", async (e) => {
+    const file = e.target.files?.[0]; if (!file) return;
+    const out = $("#rcptOut"), url = URL.createObjectURL(file);
+    out.innerHTML = `<div class="photo-wrap"><img src="${url}" alt="הקבלה"><div class="photo-status"><span class="spin"></span> <span id="ocrMsg">טוען את קורא הטקסט…</span></div></div>`;
+    const msg = (t) => { const m = $("#ocrMsg"); if (m) m.textContent = t; };
+    let text = "";
+    try {
+      if (!window.Tesseract) await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js");
+      const r = await Tesseract.recognize(file, "heb+eng", { logger: (m) => m.status === "recognizing text" && msg(`קורא את הקבלה… ${Math.round(m.progress * 100)}%`) });
+      text = r.data.text || "";
+    } catch { out.innerHTML = `<div class="card err">לא הצלחנו לקרוא את התמונה. נסו שוב.</div>`; return; }
+    const { items, total } = parseReceipt(text);
+    if (!items.length) { out.innerHTML = `<div class="card empty"><div class="big">🤔</div><h3>לא זיהינו שורות מוצרים בקבלה</h3><p>נסו לצלם שוב: ישר, קרוב יותר ובאור טוב.</p></div>`; return; }
+    msg(`מזהה ${items.length} מוצרים…`);
+    // התאמה: ברקוד אם הודפס, אחרת חיפוש חכם לפי השם המקוצר
+    for (const it of items) {
+      let cands = [];
+      if (it.bc) { const p = await ask({ op: "lookup", barcode: it.bc.replace(/^0+/, "") }).catch(() => null); if (p) cands = [p]; }
+      if (!cands.length) cands = (await ask({ op: "search", term: it.name, limit: 3 }).catch(() => [])).slice(0, 3);
+      it.cands = cands.map(fromRow); it.pick = it.cands.length ? 0 : -1;
+    }
+    const paid = total || items.reduce((s, it) => s + it.price, 0);
+    const draw = () => {
+      const ok = items.filter((it) => it.pick >= 0).length;
+      out.innerHTML = `<div class="card" style="padding:14px 16px;margin-top:12px">
+        <b>זיהינו ${items.length} שורות, ${ok} מהן הותאמו למוצרים.</b> <span class="muted">סכום הקבלה: ${ils(paid)}. אפשר לתקן כל התאמה.</span></div>
+        <div class="rcpt-list">${items.map((it, i) => `<div class="rcpt-row">
+          <div class="rcpt-line"><span>${esc(it.name)}</span><b>${ils(it.price)}</b></div>
+          <select data-i="${i}" aria-label="המוצר המתאים לשורה ${esc(it.name)}">${it.cands.map((p, k) => `<option value="${k}" ${k === it.pick ? "selected" : ""}>${esc(p.name)}${p.size ? ` (${esc(p.size)})` : ""}</option>`).join("")}<option value="-1" ${it.pick < 0 ? "selected" : ""}>✕ לא לכלול</option></select>
+        </div>`).join("")}</div>
+        <button class="btn block" id="rcptCompare" ${ok ? "" : "disabled"}>🏆 כמה הסל הזה עולה בסופרים אחרים?</button>`;
+      out.querySelector(".rcpt-list").addEventListener("change", (e) => { const s = e.target.closest("select"); if (s) { items[+s.dataset.i].pick = +s.value; draw(); } });
+      $("#rcptCompare").addEventListener("click", () => {
+        state.basket = [];
+        for (const it of items) if (it.pick >= 0) { const p = it.cands[it.pick]; remember(p); const ex = state.basket.find((b) => b.id === p.id); if (ex) ex.qty += it.qty; else state.basket.push({ id: p.id, name: p.name, image: p.image, manufacturer: p.manufacturer, qty: it.qty }); }
+        save("basket", state.basket); renderCartCount(); renderDrawer();
+        sessionStorage.setItem("receiptPaid", String(items.filter((it) => it.pick >= 0).reduce((s, it) => s + it.price, 0)));
+        location.hash = "#/basket";
+      });
+    };
+    draw();
+  });
+}
+
+// ---------- 🗣️ הוספה לסל בקול ----------
+function voiceAdd() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return toast("הדפדפן הזה לא תומך בזיהוי דיבור. נסו בכרום או בספארי בטלפון.");
+  const rec = new SR();
+  rec.lang = "he-IL"; rec.interimResults = false; rec.maxAlternatives = 1;
+  const dlg = document.createElement("dialog");
+  dlg.className = "modal";
+  dlg.innerHTML = `<div class="modal-inner"><div class="modal-emoji mic-pulse">🎙️</div><h2>מה להוסיף לסל?</h2><p class="muted">אמרו את המוצרים, למשל: "חלב, ביצים, לחם וגבינה צהובה"</p><div id="voiceOut"></div><button type="button" class="ghost-btn" id="voiceClose">סגירה</button></div>`;
+  document.body.append(dlg); dlg.showModal();
+  const close = () => { try { rec.abort(); } catch {} dlg.close(); dlg.remove(); };
+  dlg.querySelector("#voiceClose").onclick = close;
+  rec.onerror = (e) => { dlg.querySelector("#voiceOut").innerHTML = `<p class="err">${e.error === "not-allowed" ? "אין הרשאה למיקרופון. אשרו אותה בהגדרות הדפדפן." : "לא שמענו. נסו שוב."}</p>`; };
+  rec.onresult = async (e) => {
+    const text = e.results[0][0].transcript;
+    // פירוק לרשימה: פסיקים, "וגם", ו"ו" בתחילת מילה (לחם ו+גבינה)
+    const chunks = text.split(/,|\s+וגם\s+|\s+ו(?=[א-ת]{2,})/).map((s) => s.trim()).filter((s) => s.length > 1);
+    const out = dlg.querySelector("#voiceOut");
+    out.innerHTML = `<p>שמענו: <b>${esc(text)}</b></p><div class="spin" style="margin:10px auto;border-color:var(--line);border-top-color:var(--brand)"></div>`;
+    const found = [];
+    for (const c of chunks) { const r = (await ask({ op: "search", term: c, limit: 1 }).catch(() => []))[0]; if (r) found.push({ said: c, p: fromRow(r) }); }
+    if (!found.length) { out.innerHTML = `<p>שמענו: <b>${esc(text)}</b></p><p class="muted">לא מצאנו מוצרים מתאימים. נסו שוב.</p>`; return; }
+    out.innerHTML = `<p>שמענו: <b>${esc(text)}</b></p><div class="alert-list">${found.map((f, i) => `
+      <label class="alert-item voice-item"><input type="checkbox" checked data-v="${i}">${img(f.p.image, "s-img", f.p.name)}
+        <span class="ai-main"><b>${esc(f.p.name)}</b><span class="ai-drop">"${esc(f.said)}" · החל מ-<b>${ils(f.p.priceMin)}</b></span></span></label>`).join("")}</div>
+      <button type="button" class="btn block" id="voiceAddAll">🧺 הוספה לסל</button>`;
+    out.querySelector("#voiceAddAll").onclick = () => {
+      out.querySelectorAll("[data-v]:checked").forEach((c) => addToBasket(found[+c.dataset.v].p, 1));
+      close(); openDrawer(true);
+    };
+  };
+  rec.start();
+}
+
+// ---------- 🥗 סינון לפי תזונה (לפי מילים בשם המוצר ובשמות שהרשתות נותנות לו) ----------
+const DIETS = [["ללא גלוטן", /ללא גלוטן|נטול גלוטן|ל\.?ג\b|gluten.?free/i], ["טבעוני", /טבעוני|vegan|על בסיס צמחי/i], ["ללא סוכר", /ללא (?:תוספת )?סוכר|דיאט|זירו|zero|ללא סוכר/i],
+  ["ללא לקטוז", /ללא לקטוז|נטול לקטוז/], ["אורגני", /אורגני|organic/i], ["למהדרין", /מהדרין|בד"?צ|בדץ/], ["דל שומן", /דל שומן|לייט|light|0%|1%/i], ["עשיר בחלבון", /חלבון|protein/i]];
+
+// ---------- 📊 כמה חסכתי ----------
+state.savings = load("savings", []);
+function viewSavings() {
+  const now = new Date(), key = (d) => `${d.getFullYear()}-${d.getMonth()}`;
+  const months = new Map();
+  for (const s of state.savings) { const k = key(new Date(s.t)); months.set(k, (months.get(k) || 0) + s.saved); }
+  const thisMonth = months.get(key(now)) || 0, all = state.savings.reduce((a, s) => a + s.saved, 0);
+  const last6 = Array.from({ length: 6 }, (_, i) => { const d = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1); return [d.toLocaleDateString("he-IL", { month: "short" }), months.get(key(d)) || 0]; });
+  const top = Math.max(1, ...last6.map((m) => m[1]));
+  app.innerHTML = `
+    <div class="res-head fade-up" style="margin-top:24px"><h1>📊 כמה חסכתי</h1></div>
+    <div class="stats"><div class="stat best"><div class="k">החודש</div><div class="v">${ils(thisMonth)}</div></div>
+      <div class="stat"><div class="k">מאז שהתחלתם</div><div class="v">${ils(all)}</div></div>
+      <div class="stat"><div class="k">קניות</div><div class="v">${state.savings.length}</div></div></div>
+    <div class="card bars" aria-label="חיסכון בחצי השנה האחרונה">${last6.map(([m, v]) => `<div class="bar"><span style="height:${Math.max(3, (v / top) * 100)}%"></span><small>${m}</small><b>${v ? Math.round(v) + "₪" : ""}</b></div>`).join("")}</div>
+    <h2 class="section-title">הקניות שלי</h2>
+    <div class="rows">${state.savings.length ? [...state.savings].reverse().map((s) => `<div class="row"><div class="rank">🛒</div>
+      <div class="r-main"><div class="r-chain">${chainTag(s.chain, "sm")}</div><div class="r-store">${esc(s.store)} · ${new Date(s.t).toLocaleDateString("he-IL")}</div></div>
+      <div class="r-price"><div class="now">${ils(s.total)}</div><div class="r-store" style="color:var(--brand)">חסכתם ${ils(s.saved)}</div></div></div>`).join("")
+      : `<div class="card empty"><div class="big">📊</div><h3>עוד אין קניות</h3><p>השוו סל, בחרו "קנייה בסניף הזה", ובסוף הקנייה לחצו "סיימתי את הקנייה". נחשב כמה חסכתם לעומת המחיר הממוצע באזור.</p></div>`}</div>`;
+}
+
+// ---------- 📌 הסל הקבוע: כל שבוע, איפה הכי זול לקנות אותו ----------
+async function fixedBasketCard(el) {
+  const l = state.lists.find((x) => x.fixed);
+  if (!l || !el) return;
+  el.innerHTML = `<div class="fixed-card card"><span class="db-emoji">📌</span><span><b>הסל הקבוע שלך: ${esc(l.name)}</b><small class="muted">בודקים איפה הכי זול השבוע…</small></span></div>`;
+  const res = await Promise.all(l.items.map((b) => getPrices(b.id).catch(() => ({ stores: [] }))));
+  const stores = new Map();
+  res.forEach((d, i) => { for (const s of d.stores) { if (s.online) continue; const st = stores.get(s.key) || stores.set(s.key, { s, total: 0, have: 0 }).get(s.key); st.total += unitPrice(s, l.items[i].qty) * l.items[i].qty; st.have++; } });
+  const full = [...stores.values()].filter((x) => x.have === l.items.length).sort((a, b) => a.total - b.total);
+  if (!el.isConnected) return;
+  if (!full.length) { el.innerHTML = ""; return; }
+  const best = full[0], avg = full.reduce((a, x) => a + x.total, 0) / full.length;
+  el.innerHTML = `<a class="fixed-card card fade-up" href="#/lists" id="fixedGo"><span class="db-emoji">📌</span>
+    <span><b>הסל הקבוע שלך (${esc(l.name)}) הכי זול השבוע ב${esc(best.s.chain)}</b>
+    <small class="muted">${esc(best.s.store)} · ${ils(best.total)}${avg - best.total > 1 ? ` · חוסכים ${ils(avg - best.total)} לעומת הממוצע` : ""}</small></span><span class="db-go">להשוואה ←</span></a>`;
+  $("#fixedGo").addEventListener("click", (e) => {
+    e.preventDefault();
+    state.basket = l.items.map((b) => ({ ...b })); save("basket", state.basket); renderCartCount(); renderDrawer();
+    location.hash = "#/basket";
+  });
+}
+
 // ---------- cheaper alternatives ----------
 async function drawAlternatives(el, id) {
   let list = [];
@@ -1631,6 +1831,8 @@ function route() {
   app.onclick = null;
   if (wakeLock && !h.startsWith("#/shop")) { wakeLock.release?.().catch(() => {}); wakeLock = null; }
   if (h.startsWith("#/lists")) return transition(viewLists);
+  if (h.startsWith("#/receipt")) return transition(viewReceipt);
+  if (h.startsWith("#/savings")) return transition(viewSavings);
   if (h.startsWith("#/shop")) return transition(viewShop);
   if (h.startsWith("#/access")) return transition(viewAccess);
   if (h.startsWith("#/terms")) return transition(() => viewLegal(TERMS));

@@ -757,3 +757,33 @@ html.a11y-font body, html.a11y-font button, html.a11y-font input { font-family: 
 .photo-status { position: absolute; inset-inline: 0; bottom: 0; padding: 10px 12px; background: rgba(0, 0, 0, .65); color: #fff; font-size: 14px; display: flex; align-items: center; gap: 8px; }
 .spin { width: 16px; height: 16px; border-radius: 50%; border: 3px solid rgba(255,255,255,.3); border-top-color: #fff; animation: spin .8s linear infinite; flex: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- כלים בעמוד הבית ---------- */
+.tools-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 28px; }
+.tool { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 6px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); color: var(--text); text-decoration: none; font-weight: 600; font-size: 14px; transition: transform .25s var(--spring); }
+.tool span { font-size: 28px; line-height: 1; }
+.tool:hover { transform: translateY(-3px); }
+.fixed-card { display: flex; align-items: center; gap: 14px; padding: 14px 18px; margin-top: 20px; text-decoration: none; color: var(--text); border: 2px solid var(--brand) !important; }
+.fixed-card b { display: block; }
+.fixed-card .db-go { margin-inline-start: auto; background: var(--brand-soft); color: var(--brand); white-space: nowrap; padding: 8px 14px; border-radius: 999px; font-weight: 700; }
+@media (max-width: 720px) { .tools-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fixed-card { flex-wrap: wrap; } }
+
+/* ---------- קבלה ---------- */
+.rcpt-list { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 16px; }
+.rcpt-row { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; display: grid; gap: 6px; }
+.rcpt-line { display: flex; justify-content: space-between; gap: 10px; font-family: ui-monospace, Consolas, monospace; font-size: 14px; color: var(--muted); }
+.rcpt-row select { width: 100%; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); font: inherit; color: var(--text); }
+
+/* ---------- תזונה, קול, חיסכון ---------- */
+.diet-row { margin-top: 2px; align-items: center; }
+.diet-label { font-size: 14px; white-space: nowrap; }
+.voice-item { cursor: pointer; grid-template-columns: 22px 52px 1fr; }
+.voice-item input { width: 20px; height: 20px; accent-color: var(--brand); }
+.mic-pulse { animation: pulse 1.4s infinite; border-radius: 50%; }
+.bars { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; align-items: end; height: 190px; padding: 18px 16px 12px; margin-top: 14px; }
+.bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; font-size: 12px; }
+.bar span { width: 70%; max-width: 42px; border-radius: 10px 10px 4px 4px; background: linear-gradient(180deg, var(--brand-2), var(--brand)); animation: grow-up .8s var(--ease) both; transform-origin: bottom; }
+.bar b { color: var(--brand); font-size: 12px; min-height: 1em; }
+.bar small { color: var(--muted); }
+@keyframes grow-up { from { transform: scaleY(0); } }
+@media (max-width: 720px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
