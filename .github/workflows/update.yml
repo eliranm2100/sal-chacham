@@ -48,6 +48,7 @@ jobs:
       - name: מיזוג הרשתות מהמחשב הביתי
         run: |
           gh release download local-data -p local-chains.db.gz -D data --clobber -R ${{ github.repository }} || true
+          gh release download local-data -p chain-images.json -O data/chain-images.home.json --clobber -R ${{ github.repository }} || true
           node --no-warnings import-local.mjs
         env:
           GH_TOKEN: ${{ github.token }}

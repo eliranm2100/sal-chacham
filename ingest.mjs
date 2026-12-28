@@ -16,6 +16,6 @@ if (!process.env.NO_IMAGES) {
   const db = openDb();
   const list = db.prepare("SELECT barcode FROM prices GROUP BY barcode ORDER BY COUNT(*) DESC").all().map((r) => r.barcode);
   db.close();
-  await checkChainImages(list, { max: +(process.env.CHAIN_IMAGES_PER_RUN || 4000) });
+  await checkChainImages(list, { max: +(process.env.CHAIN_IMAGES_PER_RUN || 1500) });
   await updateImages({ max: +(process.env.IMAGES_PER_RUN || 800) });
 }
