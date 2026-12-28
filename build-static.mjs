@@ -33,7 +33,7 @@ const html = readFileSync(join(OUT, "index.html"), "utf8")
 writeFileSync(join(OUT, "index.html"), html);
 for (const f of ["app.js", "search-worker.js"]) {
   const p = join(OUT, f);
-  writeFileSync(p, readFileSync(p, "utf8").replace("\"./smart.js\"", `"./smart.js?v=${V}"`).replace("\"search-worker.js\"", `"search-worker.js?v=${V}"`));
+  writeFileSync(p, readFileSync(p, "utf8").replace(/from "\.\/([\w-]+\.js)"/g, (m, f) => `from "./${f}?v=${V}"`).replace("\"search-worker.js\"", `"search-worker.js?v=${V}"`));
 }
 writeFileSync(join(OUT, ".nojekyll"), "");
 const put = (name, obj) => writeFileSync(join(OUT, "data", name), JSON.stringify(obj));
