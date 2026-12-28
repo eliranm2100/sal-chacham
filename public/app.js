@@ -1059,6 +1059,9 @@ async function loadSubs() {
       if (!me || !(p.per > 0) || p.unit !== me.unit) return i + 50;
       return i + Math.abs(Math.log(p.per / me.per)) * 20;
     };
+    // מוצר שנשקל (ירקות, פירות) מוחלף רק במוצר שנשקל, ולהפך: מלפפון טרי ≠ מלפפון בחומץ
+    const myUnit = state.meta[item.id]?.unit ?? basketData[item.id]?.unit;
+    cands = cands.filter((p) => myUnit == null || (p.unit === 3) === (myUnit === 3));
     cands = cands.map((p, i) => [p, score(p, i)]).filter(([p]) => !me || !(p.per > 0) || Math.abs(Math.log(p.per / me.per)) < 0.7).sort((a, b) => a[1] - b[1]).slice(0, 30).map(([p]) => p);
     // בחירה מוקדמת בלי להוריד מחירים (רשימת הרשתות של כל מוצר כבר באינדקס): הדומה ביותר, ואחריו רק מוצרים
     // שנמכרים ברשתות שבהן המוצר שלי חסר. חוסך מאות הורדות ומונע תקיעה בטלפון
@@ -1088,6 +1091,8 @@ async function loadSubs() {
   }));
 }
 
+// מספר יחידות מתוך שם המוצר: "12 יח'", "18 ביצים", "תבנית 30"
+const countOf = (name = "") => +(String(name).match(/(\d{1,3})\s*(?:יח'?|יחידות|ביצים)(?=\s|$|[,.)])/)?.[1] || String(name).match(/תבנית\s*(\d{1,3})/)?.[1] || 0);
 function computeStores() {
   const stores = new Map();
   for (const item of state.basket) {
@@ -1112,7 +1117,9 @@ function computeStores() {
       if (!s) continue;
       // תחליף בגודל אחר מחושב לפי אותה כמות כמו המוצר המקורי (מרשמלו 100 גרם במקום 180 גרם = המחיר ל-180 גרם),
       // אחרת תחליף קטן וזול "מוריד" את מחיר הסל בלי שהוא באמת זול יותר
-      const k = me?.per > 0 && sub.p.per > 0 && sub.p.unit === me.unit ? me.per / sub.p.per : 1;
+      // ובלי גודל רשום: לפי מספר היחידות בשם ("12 יח'" מול "18 ביצים")
+      const cMe = countOf(item.name || me?.name), cSub = countOf(sub.p.name);
+      const k = me?.per > 0 && sub.p.per > 0 && sub.p.unit === me.unit ? me.per / sub.p.per : cMe && cSub ? cMe / cSub : 1;
       const u = unitPrice(s, item.qty) * k;
       st.lines[item.id] = { unit: u, total: u * item.qty, sale: s.sale && u < s.price * k, sub: sub.p, scaled: Math.abs(k - 1) > 0.02 };
       st.total += u * item.qty; st.have++; st.subs++;

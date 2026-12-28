@@ -19,7 +19,8 @@ const D = new URL(self.location.href).searchParams.get("d") || "";
 const getJSON = (n) => fetch(`data/${n}${D ? `?v=${D}` : ""}`).then((r) => { if (!r.ok) throw new Error("שגיאה בטעינת הנתונים"); return r.json(); });
 
 // מוצרים נפוצים קודם; השאר מצטרפים כשמוכנים
-const mainList = getJSON("products.json").then(unpack);
+const mainJ = getJSON("products.json");
+const mainList = mainJ.then(unpack);
 const mainIdx = mainList.then((l) => buildIndex(l, textOf, aliasOf));
 let fullReady = null;
 const fullList = Promise.all([mainList, getJSON("products-rest.json").then(unpack)]).then(([a, b]) => a.concat(b));
@@ -32,6 +33,12 @@ const mainMap = mainList.then((l) => new Map(l.map((p) => [p[0], p])));
 const fullMap = fullList.then((l) => new Map(l.map((p) => [p[0], p])));
 // מילה → כל המוצרים שהשם שלהם מכיל אותה (למוצרים דומים): נבנה פעם אחת, ואז כל שאילתה מיידית
 // (במקום חיפוש חכם מלא לכל מוצר בסל, שבסל של 50 מוצרים לקח יותר מדקה)
+// שמות כל היצרנים והמותגים (מתוך קובץ המוצרים), לזיהוי מותג בתחילת שם המוצר
+const brandsP = mainJ.catch(() => ({ m: [] }));
+let brandSetP = null;
+// מילים כלליות שרשומות לפעמים כשם יצרן, אבל הן סוג המוצר עצמו
+const GENERIC = new Set(["שמן", "חלב", "מים", "יין", "לחם", "גבינה", "עוף", "בשר", "דגים", "קפה", "תה", "סוכר", "קמח", "אורז", "פסטה", "ירקות", "פירות", "ביצים", "מלח", "דבש", "טחינה", "חומוס"]);
+const brandSet = () => (brandSetP ||= brandsP.then((j) => new Set((j.m || []).map((m) => String(m).replace(/בע.?.?מ|[|"'()]/g, " ").replace(/\s+/g, " ").trim()).filter((m) => m.length > 1 && !GENERIC.has(m)))));
 let wordIdxP = null;
 const wordIdx = () => (wordIdxP ||= fullList.then((l) => {
   const m = new Map();
@@ -54,7 +61,13 @@ self.onmessage = async ({ data: { id, op, term, barcode, barcodes, cat, wide, li
       // סוג המוצר: המילה הראשונה בשם שאינה מספר, יחידה או שם היצרן ("מרשמלו", "חלב", "קפה")
       const maker = new Set((p?.[2] || "").split(" "));
       const UNITS = /^(גרם|גר'?|ג'|ליטר|ל'|מ"ל|מל|ק"ג|קג|יח'?|יחידות|מארז|בקבוק|חטיף|אסם|עלית|תנובה|שטראוס)$/;
-      const key = p ? p[1].split(" ").filter((w) => w.length > 1 && !/\d/.test(w) && !maker.has(w) && !UNITS.test(w)).slice(0, 3) : [];
+      // שם שמתחיל במותג ("מאסטר שף פירורי לחם", גם כשהיצרן הרשום הוא אחר): המותג אינו סוג המוצר
+      let words0 = p ? p[1].split(" ") : [];
+      const brands = await brandSet();
+      for (let k = Math.min(3, words0.length - 1); k >= 1; k--) if (brands.has(words0.slice(0, k).join(" "))) { words0 = words0.slice(k); break; }
+      const keyOf = (ws) => ws.filter((w) => w.length > 1 && !/\d/.test(w) && !maker.has(w) && !UNITS.test(w)).slice(0, 3);
+      let key = keyOf(words0);
+      if (!key.length && p) key = keyOf(p[1].split(" "));
       if (!key.length) result = [];
       else {
         const mine = unitPrice(p);
