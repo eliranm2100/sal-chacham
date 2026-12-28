@@ -1579,21 +1579,22 @@ function parseReceipt(text) {
 function viewReceipt() {
   app.innerHTML = `
     <div class="res-head fade-up" style="margin-top:24px"><h1>🧾 סריקת קבלה</h1></div>
-    <p class="muted">צלמו קבלה מהסופר, ונראה לכם כמה אותו סל היה עולה בסופרים אחרים באזור. הקריאה נעשית בטלפון, והקבלה לא נשלחת לשום מקום.</p>
-    <label class="btn block photo-btn" style="max-width:420px">📸 צילום או בחירת קבלה<input type="file" accept="image/*" capture="environment" id="rcptFile" hidden></label>
-    <p class="muted" style="font-size:13px">טיפ: צלמו ישר, באור טוב, כשהקבלה ממלאת את המסך. קבלה ארוכה אפשר לצלם בשני חלקים.</p>
+    <p class="muted">צלמו קבלה מהסופר או העלו קבלה דיגיטלית (PDF), ונבנה לכם את אותו סל ונראה איפה הכי זול לקנות אותו באזור. הקריאה נעשית בטלפון, והקבלה לא נשלחת לשום מקום.</p>
+    <div class="rcpt-btns">
+      <label class="btn photo-btn">📸 צילום קבלה<input type="file" accept="image/*" capture="environment" id="rcptFile" hidden></label>
+      <label class="btn dark photo-btn">📄 העלאת קבלה (PDF או תמונה)<input type="file" accept="application/pdf,image/*" id="rcptPdf" hidden></label>
+    </div>
+    <p class="muted" style="font-size:13px">טיפ: קבלה דיגיטלית (PDF מה-SMS או מהמייל) נקראת הכי מדויק. בצילום: ישר, באור טוב, כשהקבלה ממלאת את המסך.</p>
     <div id="rcptOut"></div>`;
-  $("#rcptFile").addEventListener("change", async (e) => {
+  const onFile = async (e) => {
     const file = e.target.files?.[0]; if (!file) return;
-    const out = $("#rcptOut"), url = URL.createObjectURL(file);
-    out.innerHTML = `<div class="photo-wrap"><img src="${url}" alt="הקבלה"><div class="photo-status"><span class="spin"></span> <span id="ocrMsg">טוען את קורא הטקסט…</span></div></div>`;
+    const out = $("#rcptOut"), isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+    const url = isPdf ? "" : URL.createObjectURL(file);
+    out.innerHTML = `<div class="photo-wrap">${isPdf ? `<div class="pdf-icon">📄 ${esc(file.name)}</div>` : `<img src="${url}" alt="הקבלה">`}<div class="photo-status"><span class="spin"></span> <span id="ocrMsg">קורא את הקבלה…</span></div></div>`;
     const msg = (t) => { const m = $("#ocrMsg"); if (m) m.textContent = t; };
     let text = "";
-    try {
-      if (!window.Tesseract) await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js");
-      const r = await Tesseract.recognize(file, "heb+eng", { logger: (m) => m.status === "recognizing text" && msg(`קורא את הקבלה… ${Math.round(m.progress * 100)}%`) });
-      text = r.data.text || "";
-    } catch { out.innerHTML = `<div class="card err">לא הצלחנו לקרוא את התמונה. נסו שוב.</div>`; return; }
+    try { text = isPdf ? await pdfText(file, msg) : await ocrImage(file, msg); }
+    catch { out.innerHTML = `<div class="card err">לא הצלחנו לקרוא את הקובץ. נסו שוב, או צלמו את הקבלה.</div>`; return; }
     const { items, total } = parseReceipt(text);
     if (!items.length) { out.innerHTML = `<div class="card empty"><div class="big">🤔</div><h3>לא זיהינו שורות מוצרים בקבלה</h3><p>נסו לצלם שוב: ישר, קרוב יותר ובאור טוב.</p></div>`; return; }
     msg(`מזהה ${items.length} מוצרים…`);
@@ -1624,7 +1625,52 @@ function viewReceipt() {
       });
     };
     draw();
-  });
+  };
+  $("#rcptFile").addEventListener("change", onFile);
+  $("#rcptPdf").addEventListener("change", onFile);
+}
+
+// קריאת טקסט מתמונה (Tesseract, בטלפון)
+async function ocrImage(src, msg) {
+  if (!window.Tesseract) { msg("טוען את קורא הטקסט…"); await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"); }
+  const r = await Tesseract.recognize(src, "heb+eng", { logger: (m) => m.status === "recognizing text" && msg(`קורא את הקבלה… ${Math.round(m.progress * 100)}%`) });
+  return r.data.text || "";
+}
+// קבלה דיגיטלית (PDF): הטקסט כבר בתוך הקובץ, כך שהקריאה מדויקת. PDF סרוק (תמונה) נקרא כמו צילום
+async function pdfText(file, msg) {
+  if (!window.pdfjsLib) {
+    msg("טוען את קורא ה-PDF…");
+    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  }
+  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const lines = [];
+  for (let n = 1; n <= Math.min(pdf.numPages, 6); n++) {
+    msg(`קורא עמוד ${n} מתוך ${pdf.numPages}…`);
+    const page = await pdf.getPage(n);
+    const tc = await page.getTextContent();
+    // מקבצים לשורות לפי הגובה בדף, ובתוך שורה מימין לשמאל
+    const rows = new Map();
+    for (const it of tc.items) {
+      if (!it.str?.trim()) continue;
+      const y = Math.round(it.transform[5] / 3);
+      (rows.get(y) || rows.set(y, []).get(y)).push({ x: it.transform[4], s: it.str });
+    }
+    for (const y of [...rows.keys()].sort((a, b) => b - a)) lines.push(rows.get(y).sort((a, b) => b.x - a.x).map((i) => i.s).join(" "));
+    if (n === 1 && lines.join("").replace(/\s/g, "").length < 20) {
+      // אין טקסט בקובץ (סריקה): מציירים את העמוד וקוראים אותו כמו תמונה
+      const vp = page.getViewport({ scale: 2.5 });
+      const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height;
+      await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+      return ocrImage(c, msg);
+    }
+  }
+  let text = lines.join("\n");
+  // יש קובצי PDF שבהם העברית שמורה הפוך ("םולשתל" במקום "לתשלום"): הופכים כל מילה בעברית
+  if (/םולשתל|כ"הס|מ"עמ|הלבק/.test(text) && !/לתשלום|סה"כ|מע"מ|קבלה/.test(text)) {
+    text = text.split("\n").map((l) => l.split(" ").map((w) => (/[א-ת]/.test(w) ? [...w].reverse().join("") : w)).reverse().join(" ")).join("\n");
+  }
+  return text;
 }
 
 // ---------- 🗣️ הוספה לסל בקול ----------
