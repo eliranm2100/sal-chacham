@@ -36,25 +36,39 @@ async function api(path, params = {}) {
 
 // ---------- מצב סטטי (GitHub Pages): אותן תשובות, מתוך קבצי JSON שנבנים כל שעה ----------
 const fileCache = new Map();
+// meta.json תמיד מהרשת: הוא אומר מה גרסת הנתונים העדכנית. כל שאר הקבצים נטענים עם ?v=<גרסה>,
+// כך שהדפדפן (וה-service worker) שומרים אותם, וקבצים מגרסאות שונות לעולם לא מתערבבים
+const metaP = window.SAL_STATIC ? fetch("data/meta.json", { cache: "no-store" }).then((r) => r.json()) : Promise.resolve({});
+const dataV = metaP.then((m) => m.build || "", () => "");
 const getJSON = (name) => {
+  if (name === "meta.json") return metaP;
   if (!fileCache.has(name)) {
-    const p = fetch(`data/${name}`).then((r) => { if (!r.ok) throw new Error("שגיאה בטעינת הנתונים"); return r.json(); });
+    const p = dataV.then((v) => fetch(`data/${name}${v ? `?v=${v}` : ""}`)).then((r) => { if (!r.ok) throw new Error("שגיאה בטעינת הנתונים"); return r.json(); });
     p.catch(() => fileCache.delete(name));
     fileCache.set(name, p);
   }
   return fileCache.get(name);
 };
 // החיפוש החכם רץ ב-Worker ברקע (בניית האינדקס כבדה ולא צריכה לתקוע את הדף)
-let worker = null, reqId = 0;
+const WORKER_URL = "search-worker.js";
+let workerP = null, reqId = 0;
 const pending = new Map();
 function ask(msg) {
-  if (!worker) {
-    worker = new Worker("search-worker.js", { type: "module" });
-    worker.onmessage = ({ data }) => { const p = pending.get(data.id); pending.delete(data.id); data.error ? p.reject(new Error(data.error)) : p.resolve(data.result); };
-  }
+  workerP ||= dataV.then((v) => {
+    const w = new Worker(`${WORKER_URL}${WORKER_URL.includes("?") ? "&" : "?"}d=${v}`, { type: "module" });
+    w.onmessage = ({ data }) => { const p = pending.get(data.id); pending.delete(data.id); data.error ? p.reject(new Error(data.error)) : p.resolve(data.result); };
+    return w;
+  });
   const id = ++reqId;
-  return new Promise((resolve, reject) => { pending.set(id, { resolve, reject }); worker.postMessage({ id, ...msg }); });
+  return new Promise((resolve, reject) => { pending.set(id, { resolve, reject }); workerP.then((w) => w.postMessage({ id, ...msg })); });
 }
+// התקנה כאפליקציה + טעינה מהירה בביקור חוזר
+// כפתור "התקנה" כשהדפדפן מאפשר להתקין את האתר כאפליקציה
+let installEvt = null;
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; const b = document.getElementById("installBtn"); if (b) b.hidden = false; });
+addEventListener("appinstalled", () => { const b = document.getElementById("installBtn"); if (b) b.hidden = true; toast("✓ סל חכם הותקן"); });
+document.addEventListener("click", (e) => { if (e.target.closest("#installBtn") && installEvt) { installEvt.prompt(); installEvt = null; e.target.closest("#installBtn").hidden = true; } });
+if (window.SAL_STATIC && "serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 async function storesById() {
   const s = await getJSON("stores.json");
   if (!s.byId) s.byId = new Map(s.stores.map((x) => [x[0], x]));
@@ -443,6 +457,9 @@ function searchHTML(big, value = "") {
     <div class="search-box">
       <svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.38A8 8 0 1 1 10 2Zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z"/></svg>
       <input id="q" type="search" autocomplete="off" value="${esc(value)}" placeholder="${big ? "מה קונים היום? אפשר לכתוב חופשי, שם, מותג או ברקוד" : "חיפוש מוצר נוסף…"}" aria-label="חיפוש מוצר">
+      <button class="scan-btn" id="qScan" type="button" title="סריקת ברקוד במצלמה" aria-label="סריקת ברקוד">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M3 5a2 2 0 0 1 2-2h3v2H5v3H3V5Zm13-2h3a2 2 0 0 1 2 2v3h-2V5h-3V3ZM3 16h2v3h3v2H5a2 2 0 0 1-2-2v-3Zm16 0h2v3a2 2 0 0 1-2 2h-3v-2h3v-3ZM7 7h2v10H7V7Zm3 0h1v10h-1V7Zm2 0h2v10h-2V7Zm3 0h1v10h-1V7Zm2 0h1v10h-1V7Z"/></svg>
+      </button>
       <button class="search-go" id="qGo">חיפוש</button>
     </div>
     <div class="suggest" id="qSuggest"></div>
@@ -509,6 +526,7 @@ function setupSearch() {
     if (e.key === "Escape") box.classList.remove("open");
   });
   $("#qGo").addEventListener("click", showAll);
+  $("#qScan").addEventListener("click", openScanner);
   box.addEventListener("click", (e) => {
     if (e.target.closest("#sAll")) { e.stopPropagation(); return showAll(); }
     const add = e.target.closest("[data-add]");
@@ -544,6 +562,7 @@ function viewHome() {
     </section>`;
   setupSearch();
   if (!state.loc && !load("locAsked", false)) setTimeout(openLoc, 600);
+  showDropsBanner();
 }
 
 // ---------- results page: all the products for a search ----------
@@ -576,7 +595,7 @@ async function viewResults(term, cat = null) {
     <div class="res-bar">
       <div class="filters" id="rChains"></div>
       <div class="sort" id="rSort">
-        <button class="on" data-s="rel">הכי מתאים</button><button data-s="price">מחיר</button><button data-s="unit">ל-100 גרם/מ"ל</button><button data-s="pop">הכי נפוץ</button><button data-s="name">א-ב</button>
+        <button class="on" data-s="rel">הכי מתאים</button><button data-s="price">מחיר</button><button data-s="unit">ל-100 גרם/מ"ל</button><button data-s="pop">הכי נפוץ</button><button data-s="name">א-ב</button><button data-s="maker">יצרן</button>
       </div>
     </div>
     <div class="pgrid" id="rGrid">${Array.from({ length: 8 }, () => `<div class="pcard sk" style="height:330px"></div>`).join("")}</div>`;
@@ -601,6 +620,7 @@ async function viewResults(term, cat = null) {
     if (sort === "pop") list.sort((a, b) => b.chains - a.chains || b.stores - a.stores);
     if (sort === "unit") list.sort((a, b) => (a.per && a.unit < 2 ? a.priceMin / a.per : Infinity) - (b.per && b.unit < 2 ? b.priceMin / b.per : Infinity) || a.priceMin - b.priceMin);
     if (sort === "name") list.sort((a, b) => a.name.localeCompare(b.name, "he"));
+    if (sort === "maker") list.sort((a, b) => (a.manufacturer || "תתת").localeCompare(b.manufacturer || "תתת", "he") || a.priceMin - b.priceMin);
     $("#rCount").textContent = `${list.length.toLocaleString("he-IL")} מוצרים${r.nextFrom ? "+" : ""}`;
     $("#rGrid").innerHTML = list.slice(0, shown).map(productCard).join("") +
       (list.length > shown || r.nextFrom ? `<button class="ghost-btn show-more" id="rMore" style="grid-column:1/-1">עוד מוצרים ↓</button>` : "");
@@ -658,6 +678,7 @@ async function viewProduct(id) {
     <div class="stats" id="pStats">${Array.from({ length: 4 }, () => `<div class="stat sk" style="height:84px"></div>`).join("")}</div>
     <h2 class="section-title">השוואה בין הרשתות <span class="count" id="cCount"></span></h2>
     <div class="cgrid" id="pChains"></div>
+    <div id="pAlt"></div>
     <h2 class="section-title">📈 היסטוריית מחירים</h2>
     <div class="card hist" id="pHist"><div class="sk" style="height:120px"></div></div>
     <h2 class="section-title" id="storesTitle">כל הסניפים <span class="count" id="pCount"></span></h2>
@@ -669,7 +690,7 @@ async function viewProduct(id) {
     <div class="filters" id="pFilters"></div>
     <div class="rows" id="pRows">${Array.from({ length: 6 }, () => `<div class="sk" style="height:72px;border-radius:18px"></div>`).join("")}</div>`;
   setupSearch();
-  if (window.SAL_STATIC) drawHistory($("#pHist"), id); else $("#pHist").remove();
+  if (window.SAL_STATIC) { drawHistory($("#pHist"), id); drawAlternatives($("#pAlt"), id); } else $("#pHist").remove();
   $("#backBtn").addEventListener("click", (e) => { if (history.length > 1) { e.preventDefault(); history.back(); } });
   app.querySelector(".scope").addEventListener("click", (e) => {
     const b = e.target.closest("[data-scope]"); if (!b) return;
@@ -861,6 +882,31 @@ function computeStores() {
   return list;
 }
 
+// הצמד הכי משתלם של שני סניפים: כל מוצר נקנה בסניף שבו הוא זול יותר מבין השניים
+function bestPair() {
+  const items = state.basket, stores = new Map();
+  for (const item of items) for (const s of basketData[item.id]?.stores || []) {
+    if (!bOpts.online && s.online) continue;
+    const st = stores.get(s.key) || stores.set(s.key, { s, p: new Map() }).get(s.key);
+    st.p.set(item.id, unitPrice(s, item.qty) * item.qty);
+  }
+  // מועמדים: הסניפים עם הכי הרבה מוצרים, ואז הכי זולים
+  const cand = [...stores.values()].map((x) => ({ ...x, sum: [...x.p.values()].reduce((a, b) => a + b, 0) }))
+    .sort((a, b) => b.p.size - a.p.size || a.sum - b.sum).slice(0, 80);
+  let best = null;
+  for (let i = 0; i < cand.length; i++) for (let j = i + 1; j < cand.length; j++) {
+    const A = cand[i], B = cand[j];
+    let total = 0, ok = true, inA = 0;
+    for (const item of items) {
+      const a = A.p.get(item.id), b = B.p.get(item.id);
+      if (a == null && b == null) { ok = false; break; }
+      if (b == null || (a != null && a <= b)) { total += a; inA++; } else total += b;
+    }
+    if (ok && inA > 0 && inA < items.length && (!best || total < best.total)) best = { A: A.s, B: B.s, total, pA: A.p, pB: B.p };
+  }
+  return best;
+}
+
 function renderBasketResults(animate) {
   if (!basketData) return viewBasket();
   if (state.basket.some((b) => !basketData[b.id])) return viewBasket();
@@ -902,6 +948,18 @@ function renderBasketResults(animate) {
     ${worst && worst.total - best.total > 0.5 ? `
       <div class="save-banner" style="${anim}"><div class="big">💸</div><div>בסופר הכי משתלם תחסכו <b>${ils(worst.total - best.total)}</b> לעומת היקר ביותר (${esc(worst.chain)}).
       ${splitOk && split < best.total - 0.5 ? `<br><span class="muted">ואם תפצלו בין כמה סופרים, הסל יעלה ${ils(split)}.</span>` : ""}</div></div>` : ""}
+    ${(() => {
+      const pr = n > 1 && best && !best.missing ? bestPair() : null;
+      if (!pr || pr.total > best.total - 1) return "";
+      return `<div class="pair-card fade-up" style="${anim}">
+        <div class="pair-head">💡 <b>טיפ: קנייה בשני סניפים</b> <span>חוסכים עוד <b>${ils(best.total - pr.total)}</b> לעומת הסניף הזול ביותר</span></div>
+        <div class="pair-grid">${[[pr.A, pr.pA, pr.pB], [pr.B, pr.pB, pr.pA]].map(([s, mine, other]) => `
+          <div class="pair-store">${chainTag(s.chain, "sm")}<div class="r-store">${esc(s.store)}${s.km != null ? ` · ${s.km.toFixed(1)} ק"מ` : ""}</div>
+            <ul>${state.basket.filter((b) => mine.get(b.id) != null && (other.get(b.id) == null || mine.get(b.id) < other.get(b.id) || (mine === pr.pA && mine.get(b.id) === other.get(b.id)))).map((b) => `<li><span>${esc(b.name)}${b.qty > 1 ? ` ×${b.qty}` : ""}</span><b>${ils(mine.get(b.id))}</b></li>`).join("")}</ul>
+          </div>`).join("")}</div>
+        <div class="pair-total">סה"כ בשני הסניפים: <b>${ils(pr.total)}</b></div>
+      </div>`;
+    })()}
     <h2 class="section-title">כל הסניפים <span class="count">· ${list.length}</span></h2>
     <div class="rows" id="bRows">
       ${list.slice(0, 40).map((s, i) => `
@@ -1011,6 +1069,100 @@ async function viewDeals() {
   draw();
 }
 
+// ---------- price-drop alerts for favorites ----------
+// בכל כניסה משווים את המחיר הזול היום למחיר בזמן השמירה במועדפים; ירידה של 3% ומעלה = התראה
+state.drops = {};
+async function checkDrops() {
+  const ids = Object.keys(state.fav);
+  if (!ids.length || !window.SAL_STATIC) return;
+  const now = await ask({ op: "many", barcodes: ids }).catch(() => []);
+  now.forEach((r, i) => {
+    const f = state.fav[ids[i]];
+    if (!r || !(f.priceMin > 0)) return;
+    if (r[5] <= f.priceMin * 0.97) state.drops[ids[i]] = { was: f.priceMin, now: r[5] };
+  });
+  renderNav();
+  const n = Object.keys(state.drops).length;
+  if (n && (location.hash || "#/") === "#/") showDropsBanner();
+}
+function showDropsBanner() {
+  const n = Object.keys(state.drops).length;
+  if (!n || $("#dropsBanner")) return;
+  const best = Object.entries(state.drops).sort((a, b) => (b[1].was - b[1].now) - (a[1].was - a[1].now))[0];
+  app.querySelector(".hero")?.insertAdjacentHTML("afterend", `<a class="drops-banner fade-up" id="dropsBanner" href="#/fav">
+    <span class="db-emoji">🔔</span><span><b>ירידת מחיר ב-${n} ${n === 1 ? "מוצר" : "מוצרים"} מהמועדפים שלך</b>
+    <small>${esc(state.fav[best[0]].name)}: ${ils(best[1].now)} במקום ${ils(best[1].was)}</small></span><span class="db-go">לצפייה ←</span></a>`);
+}
+
+// ---------- barcode scanner (camera) ----------
+// אנדרואיד/כרום: BarcodeDetector מובנה. אייפון ואחרים: ספריית ZXing (קוד פתוח) שנטענת רק כשצריך
+const loadScript = (src) => new Promise((ok, fail) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = fail; document.head.append(s); });
+async function openScanner() {
+  const dlg = document.createElement("dialog");
+  dlg.className = "modal";
+  dlg.innerHTML = `<div class="modal-inner">
+    <h2>📷 סריקת ברקוד</h2><p class="muted">כוונו את המצלמה לברקוד שעל המוצר</p>
+    <div class="scan-box"><video playsinline muted autoplay></video><i class="scan-line"></i></div>
+    <div class="field"><input id="scanManual" inputmode="numeric" autocomplete="off" placeholder="או הקלידו את המספר שמתחת לברקוד"></div>
+    <button class="ghost-btn" type="button" id="scanClose">סגירה</button></div>`;
+  document.body.append(dlg);
+  dlg.showModal();
+  const video = dlg.querySelector("video");
+  let stream = null, reader = null, stopped = false;
+  const cleanup = () => { stopped = true; stream?.getTracks().forEach((t) => t.stop()); try { reader?.reset(); } catch {} };
+  const done = async (code) => {
+    if (stopped) return;
+    cleanup(); dlg.close(); dlg.remove();
+    code = String(code || "").replace(/\D/g, "").replace(/^0+/, "");
+    if (!code) return;
+    navigator.vibrate?.(60);
+    const p = window.SAL_STATIC ? await ask({ op: "lookup", barcode: code }).catch(() => null) : null;
+    if (p) { remember(fromRow(p)); location.hash = "#/p/" + code; }
+    else if (window.SAL_STATIC) toast(`לא מצאנו מוצר עם הברקוד ${code} באף רשת`);
+    else location.hash = "#/p/" + code;
+  };
+  dlg.addEventListener("close", cleanup);
+  dlg.querySelector("#scanClose").onclick = () => { cleanup(); dlg.close(); dlg.remove(); };
+  dlg.querySelector("#scanManual").addEventListener("keydown", (e) => { if (e.key === "Enter") done(e.target.value); });
+  try {
+    if ("BarcodeDetector" in window) {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      video.srcObject = stream;
+      await video.play();
+      const det = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"] });
+      while (!stopped) {
+        const r = await det.detect(video).catch(() => []);
+        if (r[0]?.rawValue) return done(r[0].rawValue);
+        await new Promise((ok) => setTimeout(ok, 200));
+      }
+    } else {
+      if (!window.ZXing) await loadScript("https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js");
+      reader = new ZXing.BrowserMultiFormatReader();
+      await reader.decodeFromConstraints({ video: { facingMode: "environment" } }, video, (res) => { if (res) done(res.getText()); });
+    }
+  } catch (e) {
+    dlg.querySelector(".scan-box").innerHTML = `<p class="muted" style="padding:24px">אין גישה למצלמה. אפשר להקליד את מספר הברקוד למטה.</p>`;
+    dlg.querySelector("#scanManual").focus();
+  }
+}
+
+// ---------- cheaper alternatives ----------
+async function drawAlternatives(el, id) {
+  let list = [];
+  try { list = (await ask({ op: "similar", barcode: String(id) })).map(fromRow); } catch {}
+  if (!el.isConnected || !list.length) return;
+  const me = state.meta[id];
+  el.innerHTML = `<h2 class="section-title">💡 חלופות זולות יותר <span class="count">· מוצרים דומים במחיר נמוך יותר ל-100 ${me?.unit === 1 ? "מ\"ל" : "גרם"}</span></h2>
+    <div class="alt-row">${list.map((p, i) => productCard(p, i)).join("")}</div>`;
+  el.querySelector(".alt-row").addEventListener("click", (e) => {
+    const card = e.target.closest("[data-id]"); if (!card) return;
+    const p = list.find((x) => x.id === card.dataset.id);
+    if (e.target.closest("[data-add]")) return addToBasket(p, 1, e.target.closest("[data-add]"));
+    remember(p);
+    location.hash = "#/p/" + encodeURIComponent(p.id);
+  });
+}
+
 // ---------- price history chart (SVG) ----------
 const HIST_EPOCH = Date.UTC(2026, 0, 1);
 const histDate = (day, opts = { day: "2-digit", month: "2-digit" }) => new Date(HIST_EPOCH + day * 864e5).toLocaleDateString("he-IL", opts);
@@ -1061,7 +1213,7 @@ function viewFav() {
     <div class="res-head fade-up" style="margin-top:24px"><h1>⭐ המועדפים שלי</h1><span class="count">${list.length} מוצרים</span></div>
     ${list.length ? `<p class="muted" style="margin:0 0 14px">המחירים בכרטיסים הם טווח המחירים בכל הארץ. לחצו על מוצר למחירים באזור שלכם.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px"><button class="btn" id="favAll">🧺 הוספת כולם לסל</button></div>
-    <div class="pgrid" id="favGrid">${list.map(productCard).join("")}</div>`
+    <div class="pgrid" id="favGrid">${list.map((p, i) => productCard(p, i).replace("<div class=\"pc-top\">", state.drops[p.id] ? `<div class="pc-top"><span class="drop-badge">⬇ ירד ל-${ils(state.drops[p.id].now)}</span>` : "<div class=\"pc-top\">")).join("")}</div>`
     : `<div class="card empty"><div class="big">⭐</div><h3>עוד אין מועדפים</h3><p>בדף של מוצר לחצו על "☆ למועדפים" כדי לשמור אותו כאן, למשל מוצרים שאתם קונים כל שבוע.</p><a class="btn" href="#/">לחיפוש מוצרים</a></div>`}`;
   $("#favAll")?.addEventListener("click", () => { for (const p of list) if (!state.basket.some((b) => b.id === p.id)) addToBasket(p, 1); toast(`✓ ${list.length} מוצרים בסל`); });
   $("#favGrid")?.addEventListener("click", (e) => {
@@ -1097,7 +1249,7 @@ function renderNav() {
   const h = location.hash || "#/";
   const n = Object.keys(state.fav).length, c = state.basket.reduce((s, b) => s + b.qty, 0);
   const set = (sel, v) => { const el = $(sel); if (el) { el.textContent = v || ""; el.classList.toggle("show", !!v); } };
-  set("#favCount", n); set("#navCartCount", c);
+  set("#favCount", Object.keys(state.drops || {}).length ? "🔔" : n); set("#navCartCount", c);
   document.querySelectorAll("[data-nav]").forEach((a) => {
     const k = a.dataset.nav;
     a.classList.toggle("on", k === "home" ? h === "#/" || h === "#" : k === "search" ? h.startsWith("#/s/") || h.startsWith("#/p/") : k === "fav" ? h.startsWith("#/fav") : k === "deals" ? h.startsWith("#/deals") : k === "status" ? h.startsWith("#/status") : k === "basket" ? h.startsWith("#/basket") : false);
@@ -1169,4 +1321,4 @@ renderCartCount();
 renderDrawer();
 route();
 // במצב סטטי טוענים את אינדקס החיפוש ברקע, כדי שהחיפוש הראשון יהיה מיידי
-if (window.SAL_STATIC) setTimeout(() => ask({ op: "search", term: "חלב" }).catch(() => {}), 500);
+if (window.SAL_STATIC) setTimeout(() => ask({ op: "search", term: "חלב" }).catch(() => {}).then(checkDrops), 500);

@@ -528,9 +528,44 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 16px 80px; min-height: 70vh
   .db-go { margin-inline-start: 0; }
 }
 
+/* ---------- barcode scanner ---------- */
+.scan-btn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; color: var(--brand); background: var(--brand-soft); transition: transform .2s var(--spring); }
+.scan-btn:hover { transform: scale(1.08); }
+.scan-box { position: relative; margin: 14px 0; border-radius: 18px; overflow: hidden; background: #000; aspect-ratio: 4 / 3; }
+.scan-box video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.scan-line { position: absolute; inset-inline: 12%; top: 50%; height: 2px; background: #ff3b3b; box-shadow: 0 0 12px #ff3b3b; animation: scan 1.6s ease-in-out infinite alternate; }
+@keyframes scan { from { top: 25%; } to { top: 75%; } }
+
+/* ---------- two-store split, alternatives, price drops ---------- */
+.pair-card { margin-top: 16px; padding: 16px 18px; border-radius: var(--r); background: var(--surface); border: 2px dashed var(--brand); }
+.pair-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; font-size: 16px; }
+.pair-head span { color: var(--muted); font-size: 14px; }
+.pair-head span b { color: var(--brand); font-size: 18px; }
+.pair-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.pair-store { background: var(--surface-2); border-radius: 14px; padding: 10px 12px; min-width: 0; }
+.pair-store ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.pair-store li { display: flex; justify-content: space-between; gap: 8px; }
+.pair-store li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pair-total { margin-top: 10px; text-align: end; font-size: 15px; }
+.pair-total b { font-size: 20px; }
+.alt-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 230px); gap: 12px; overflow-x: auto; padding: 2px 2px 12px; scrollbar-width: thin; }
+.alt-row .pcard { animation-delay: calc(var(--i, 0) * 40ms); }
+.drops-banner { display: flex; align-items: center; gap: 14px; margin: 8px 0 0; padding: 14px 18px; border-radius: var(--r); text-decoration: none; color: var(--text); background: var(--surface); border: 2px solid var(--gold); box-shadow: var(--shadow); }
+.drops-banner b { display: block; }
+.drops-banner small { color: var(--muted); }
+.drops-banner .db-go { background: var(--surface-2); color: var(--text); }
+.drop-badge { position: absolute; bottom: 8px; inset-inline-start: 8px; z-index: 1; background: var(--brand); color: #fff; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; animation: pop .5s var(--spring) both; }
+.install-btn { border-color: var(--brand); color: var(--brand); }
+@media (max-width: 720px) {
+  .pair-grid { grid-template-columns: minmax(0, 1fr); }
+  .alt-row { grid-auto-columns: minmax(160px, 46%); }
+  .scan-btn { width: 40px; height: 40px; }
+  .install-btn { padding: 6px 10px; font-size: 13px; }
+}
+
 /* ---------- navigation ---------- */
 .top-links { display: flex; gap: 4px; }
-.top-links a { color: var(--muted); text-decoration: none; font-weight: 500; font-size: 15px; padding: 8px 12px; border-radius: 12px; transition: background .2s, color .2s; }
+.top-links a { white-space: nowrap; color: var(--muted); text-decoration: none; font-weight: 500; font-size: 15px; padding: 8px 12px; border-radius: 12px; transition: background .2s, color .2s; }
 .top-links a:hover, .top-links a.on { background: var(--surface-2); color: var(--text); }
 .bottom-nav { display: none; }
 .fav-btn.on { background: #fff4d6; color: #9a6b00; border-color: #f5b400; }
@@ -584,3 +619,4 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 16px 80px; min-height: 70vh
 /* תמונה ייצוגית למוצר בלי צילום: אייקון הקטגוריה על רקע עדין */
 .ph { background: radial-gradient(circle at 30% 25%, var(--brand-soft), var(--surface-2) 70%) !important; color: var(--text); text-shadow: 0 6px 18px rgba(0,0,0,.12); }
 .pc-img.ph { font-size: 64px; }
+@media (max-width: 980px) { .top-links a[data-nav="status"] { display: none; } }
