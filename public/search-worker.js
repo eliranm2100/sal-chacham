@@ -23,7 +23,9 @@ const mainList = getJSON("products.json").then(unpack);
 const mainIdx = mainList.then((l) => buildIndex(l, textOf, aliasOf));
 let fullReady = null;
 const fullList = Promise.all([mainList, getJSON("products-rest.json").then(unpack)]).then(([a, b]) => a.concat(b));
-const fullIdx = mainIdx.then(() => fullList).then((l) => buildIndex(l, textOf, aliasOf)).then((ix) => (fullReady = ix));
+// האינדקס המלא (כבד) נבנה רק כשמחפשים, כדי שהשוואת סל, ברקודים ומוצרים דומים לא יחכו לו
+let fullIdxP = null;
+const fullIdx = () => (fullIdxP ||= mainIdx.then(() => fullList).then((l) => buildIndex(l, textOf, aliasOf)).then((ix) => (fullReady = ix)));
 const pop = (p) => p[4] * 10000 + p[3];
 // חיפוש לפי ברקוד: קודם ברשימה הראשית (נטענת מהר), ואז בכל המוצרים
 const mainMap = mainList.then((l) => new Map(l.map((p) => [p[0], p])));
@@ -79,8 +81,9 @@ self.onmessage = async ({ data: { id, op, term, barcode, barcodes, cat, wide, li
       const bc = term.replace(/^0+/, "");
       result = (await fullList).filter((p) => p[0] === bc);
     } else {
+      fullIdx();
       result = search(fullReady || (await mainIdx), term, pop, limit);
-      if (result.length < 20 && !fullReady) result = search(await fullIdx, term, pop);
+      if (result.length < 20 && !fullReady) result = search(await fullIdx(), term, pop);
     }
     self.postMessage({ id, result });
   } catch (e) { self.postMessage({ id, error: e.message }); }

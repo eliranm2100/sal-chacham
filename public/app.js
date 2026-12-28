@@ -113,7 +113,7 @@ const staticApi = {
       }
       stores.push({
         key: String(sid), chain: st.chains[s[1]], store: s[2], address: [s[3], s[4]].filter(Boolean).join(", "), city: s[4], km, exact: s[6] != null, x: s[6], y: s[7],
-        price, online: !!s[5], sale: saleOf(si),
+        price, online: !!s[5], sale: saleOf(si), wholesale: /סיטונא/.test(s[2]),
       });
     }
     // המחיר החציוני בסניפי הרשת (מייצג סניף רגיל, ולא סניף זול במיוחד כמו באילת)
@@ -1030,7 +1030,8 @@ async function viewBasket() {
       const t = $("#bProgTxt"); if (t) t.textContent = `${done} מתוך ${state.basket.length}`;
     })));
   if (!location.hash.startsWith("#/basket")) return;
-  basketData = Object.fromEntries(results.map((r) => [r.id, r]));
+  // סניפים סיטונאיים (כמו "המפיץ סיטונאות" של שופרסל) מיועדים לעסקים, ולכן לא נכנסים להשוואת סל של צרכן
+  basketData = Object.fromEntries(results.map((r) => [r.id, { ...r, stores: (r.stores || []).filter((s) => !s.wholesale) }]));
   renderBasketResults.shown = 40;
   if (bOpts.subs && window.SAL_STATIC) {
     const t = $("#bProgTxt"); if (t) t.textContent = "מחפש מוצרים דומים למקרה שמשהו חסר בסניף…";
@@ -1132,8 +1133,11 @@ function computeStores() {
   });
   // סניפים שחסר בהם חלק גדול מהסל (תחנות דלק, פארם) אחרי הסופרים שיש בהם רוב הסל
   const maxHave = Math.max(0, ...list.map((s) => s.have));
-  for (const s of list) s.few = s.have < maxHave * 0.6;
-  list.sort((a, b) => a.few - b.few || a.est - b.est || a.missing - b.missing);
+  // דירוג בשלוש קבוצות, כדי שסניף לא "ינצח" בזכות הערכות: קודם סניפים שיש בהם כמעט את כל הסל (חסרים עד 5%, אחרי החלפות),
+  // אחריהם סניפים שחסר בהם יותר, ובסוף סניפים שחסר בהם רוב הסל. בתוך כל קבוצה: לפי מחיר הסל המלא
+  const allow = Math.max(2, Math.ceil(n * 0.05));
+  for (const s of list) { s.few = s.have < maxHave * 0.6; s.tier = s.missing <= allow ? 0 : s.few ? 2 : 1; }
+  list.sort((a, b) => a.tier - b.tier || a.est - b.est || a.missing - b.missing);
   if (bOpts.complete && list.some((s) => s.missing === 0)) list = list.filter((s) => s.missing === 0);
   if (bOpts.perChain) { const seen = new Set(); list = list.filter((s) => !seen.has(s.chain) && seen.add(s.chain)); }
   return list;
