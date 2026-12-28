@@ -58,7 +58,7 @@ async function storesById() {
 }
 const staticApi = {
   status: () => getJSON("meta.json"),
-  async cities() { return (await getJSON("cities.json")).map(([city, stores, chains]) => ({ city, stores, chains })); },
+  async cities() { return (await getJSON("cities.json")).map(([city, stores, chains, x, y]) => ({ city, stores, chains, x, y })); },
   async search({ term = "", from = 0, all }) {
     term = term.trim();
     if (!term) return { items: [] };
@@ -68,8 +68,8 @@ const staticApi = {
     const page = all ? hits : hits.slice(from, from + 20);
     return { items: page.map(fromRow), nextFrom: !all && hits.length > from + 20 ? from + 20 : null, total: hits.length };
   },
-  async prices({ id, city }) {
-    const [buckets, st] = await Promise.all([getJSON("buckets.json"), storesById()]);
+  async prices({ id, city, radius }) {
+    const [buckets, st, near] = await Promise.all([getJSON("buckets.json"), storesById(), city ? nearCities(city, +radius) : null]);
     const bc = +id;
     let lo = 0, hi = buckets.length - 1;
     while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (+buckets[mid] <= bc) lo = mid; else hi = mid - 1; }
@@ -78,10 +78,10 @@ const staticApi = {
     const stores = [];
     for (const [sid, price, si] of b.items[bc] || []) {
       const s = st.byId.get(sid);
-      if (!s || (city && s[4] !== city)) continue;
+      if (!s || (near && !near.has(s[4]))) continue;
       const sale = si != null ? b.sales[si] : null;
       stores.push({
-        key: String(sid), chain: st.chains[s[1]], store: s[2], address: [s[3], s[4]].filter(Boolean).join(", "), city: s[4],
+        key: String(sid), chain: st.chains[s[1]], store: s[2], address: [s[3], s[4]].filter(Boolean).join(", "), city: s[4], km: near?.get(s[4]),
         price, online: !!s[5],
         sale: sale ? { price: sale[0], minQty: sale[1], desc: sale[2], club: !!sale[3] } : null,
       });
@@ -92,7 +92,18 @@ const staticApi = {
 // שורה מהאינדקס (ראו search-worker.js) → אובייקט מוצר
 const fromRow = (p) => ({ v: 2, id: p[0], barcode: p[0], name: p[1], manufacturer: p[2], stores: p[3], chains: p[4], priceMin: p[5], priceMax: p[6], image: p[8],
   cheapChain: p[9] || "", chainList: p[10] || [], size: p[11] || "", per: p[12] || 0, unit: p[13] || 0 });
-const locParams = () => state.loc ? { city: state.loc.city } : {};
+const locParams = () => state.loc ? { city: state.loc.city, radius: state.loc.radius || 0 } : {};
+
+// ערים ברדיוס מהעיר שנבחרה: Map עיר → מרחק בק"מ (מרכז יישוב למרכז יישוב, בקו אווירי)
+let citiesP = null;
+const getCities = () => (citiesP ||= api("cities").catch((e) => { citiesP = null; throw e; }));
+const dist = (a, b) => (a?.x != null && b?.x != null ? Math.hypot(a.x - b.x, a.y - b.y) : Infinity);
+async function nearCities(city, radius) {
+  const all = await getCities();
+  const me = all.find((c) => c.city === city);
+  if (!radius || me?.x == null) return new Map([[city, 0]]);
+  return new Map(all.map((c) => [c.city, c.city === city ? 0 : dist(me, c)]).filter(([, d]) => d <= radius));
+}
 
 function toast(msg) {
   const t = $("#toast");
@@ -126,7 +137,7 @@ const state = {
 const prices = new Map(); // id+loc -> promise
 
 function getPrices(id) {
-  const key = id + "|" + (state.loc?.label || "");
+  const key = id + "|" + (state.loc ? `${state.loc.city}|${state.loc.radius || 0}` : "");
   if (!prices.has(key)) {
     const p = api("prices", { id, name: state.meta[id]?.name || "", ...locParams() });
     p.catch(() => prices.delete(key));
@@ -151,38 +162,69 @@ function renderLoc() {
   $("#locLabel").textContent = scopeLabel();
 }
 
-function openLoc() {
+// שלב 1: בוחרים עיר. שלב 2: בוחרים רדיוס ("עד 10 ק"מ"), ממש כמו בהשוואות מחירים אחרות
+const RADII = [0, 3, 5, 10, 15, 20, 30, 50];
+const locLabel = (city, radius) => (radius ? `${city} + ${radius} ק"מ` : city);
+let locChosen = null, locRadius = 10;
+
+function openLoc(step = state.loc ? 2 : 1, picked = false) {
   const m = $("#locModal");
-  m.showModal();
+  if (!m.open) m.showModal();
+  $("#locStep1").hidden = step !== 1;
+  $("#locStep2").hidden = step !== 2;
+  if (step === 2) { if (!picked) { locChosen = { city: state.loc.city }; locRadius = state.loc.radius || 0; } drawRadius(); return; }
   const inp = $("#locInput");
   inp.value = "";
   $("#locSuggest").classList.remove("open");
   setTimeout(() => inp.focus(), 50);
 }
 
+async function drawRadius() {
+  const all = await getCities().catch(() => []);
+  const me = all.find((c) => c.city === locChosen.city) || { city: locChosen.city, stores: 0 };
+  const hasGeo = me.x != null;
+  if (!hasGeo) locRadius = 0;
+  const around = (r) => (r ? all.filter((c) => dist(me, c) <= r || c.city === me.city) : [me]);
+  $("#locCity").textContent = me.city;
+  $("#locRadii").innerHTML = (hasGeo ? RADII : [0]).map((r) => {
+    const near = around(r), stores = near.reduce((s, c) => s + (c.stores || 0), 0);
+    return `<button type="button" class="rad ${r === locRadius ? "on" : ""}" data-r="${r}"><b>${r ? `${r} ק"מ` : "רק בעיר"}</b><small>${stores} סניפים${r ? ` · ${near.length} יישובים` : ""}</small></button>`;
+  }).join("");
+  const near = around(locRadius).sort((a, b) => dist(me, a) - dist(me, b));
+  $("#locNear").innerHTML = locRadius
+    ? `כולל: ${near.slice(0, 12).map((c) => `<span>${esc(c.city)}${c.city === me.city ? "" : ` <small>${dist(me, c).toFixed(0)} ק"מ</small>`}</span>`).join("")}${near.length > 12 ? `<span>ועוד ${near.length - 12}</span>` : ""}`
+    : hasGeo ? "" : `<span class="muted">אין לנו מיקום מדויק ליישוב הזה, לכן מוצגים רק הסניפים שבו.</span>`;
+}
+
 function setupLoc() {
   const inp = $("#locInput"), box = $("#locSuggest");
   let items = [], active = -1;
-  const pick = (it) => {
-    state.loc = it.all ? null : it;
-    save("loc2", state.loc);
+  const finish = (loc) => {
+    state.loc = loc;
+    save("loc2", loc);
     save("locAsked", true);
     renderLoc();
     $("#locModal").close();
-    toast(it.all ? "🌍 מציג מחירים בכל הארץ" : `📍 מציג מחירים ב${it.label}`);
+    toast(loc ? `📍 מציג מחירים ב${loc.label}` : "🌍 מציג מחירים בכל הארץ");
     route();
   };
+  const pick = (it) => {
+    if (it.all) return finish(null);
+    locChosen = it;
+    if (!state.loc) locRadius = 10;
+    openLoc(2, true);
+  };
   const ALL = { all: true, label: "כל הארץ", city: "" };
-  let all = null;
   const draw = () => {
     box.innerHTML = items.length
       ? items.map((it, i) => `<button type="button" class="loc-item ${i === active ? "active" : ""}" data-i="${i}" style="--i:${Math.min(i, 12)}"><b>${it.all ? "🌍 " : ""}${esc(it.label)}</b> <span class="muted" style="font-size:13px">${it.all ? "· כל הסניפים של כל הרשתות" : `· ${it.stores} סניפים · ${it.chains} רשתות`}</span></button>`).join("")
       : `<div class="s-empty">לא מצאנו סניפים בעיר הזו. נסו עיר אחרת.</div>`;
     box.classList.add("open");
   };
-  const norm = (s) => s.replace(/[-'"״׳s]/g, "").replace(/קרית/g, "קריית");
+  const norm = (s) => s.replace(/[-'"״׳\s]/g, "").replace(/קרית/g, "קריית");
   const filter = async () => {
-    try { all = all || (await api("cities")).map((c) => ({ label: c.city, city: c.city, stores: c.stores, chains: c.chains })); } catch (e) { return toast(e.message); }
+    let all;
+    try { all = (await getCities()).map((c) => ({ ...c, label: c.city })); } catch (e) { return toast(e.message); }
     const t = norm(inp.value.trim());
     items = t ? all.filter((c) => norm(c.city).includes(t)).sort((a, b) => norm(b.city).startsWith(t) - norm(a.city).startsWith(t)).slice(0, 40) : [ALL, ...all.slice(0, 40)];
     active = items.length ? 0 : -1;
@@ -195,7 +237,11 @@ function setupLoc() {
     if (e.key === "Enter") { e.preventDefault(); if (items[active]) pick(items[active]); }
   });
   box.addEventListener("click", (e) => { const b = e.target.closest("[data-i]"); if (b) pick(items[+b.dataset.i]); });
-  $("#locBtn").addEventListener("click", openLoc);
+  $("#locRadii").addEventListener("click", (e) => { const b = e.target.closest("[data-r]"); if (b) { locRadius = +b.dataset.r; drawRadius(); } });
+  $("#locOk").addEventListener("click", () => finish({ label: locLabel(locChosen.city, locRadius), city: locChosen.city, radius: locRadius }));
+  $("#locChange").addEventListener("click", () => openLoc(1));
+  $("#locAll").addEventListener("click", () => finish(null));
+  $("#locBtn").addEventListener("click", () => openLoc());
   $("#locModal").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 }
 
@@ -519,7 +565,7 @@ async function viewProduct(id) {
     <h2 class="section-title" id="storesTitle">כל הסניפים <span class="count" id="pCount"></span></h2>
     <div class="store-tools">
       <input class="st-filter" id="pFilter" type="search" placeholder="סינון לפי עיר, רחוב או שם סניף…">
-      <div class="sort" id="pSort"><button class="on" data-s="price">לפי מחיר</button><button data-s="city">לפי עיר</button></div>
+      <div class="sort" id="pSort"><button class="on" data-s="price">לפי מחיר</button>${state.loc?.radius ? `<button data-s="km">הכי קרוב</button>` : ""}<button data-s="city">לפי עיר</button></div>
     </div>
     <div class="filters" id="pFilters"></div>
     <div class="rows" id="pRows">${Array.from({ length: 6 }, () => `<div class="sk" style="height:72px;border-radius:18px"></div>`).join("")}</div>`;
@@ -623,7 +669,8 @@ async function viewProduct(id) {
 
     const ft = filterText.toLowerCase();
     let list = withUnit.filter((s) => (!chain || s.chain === chain) && (!ft || `${s.store} ${s.address} ${s.chain}`.toLowerCase().includes(ft)));
-    list.sort(sortBy === "city" ? (a, b) => (a.city || "").localeCompare(b.city || "", "he") || a.unit - b.unit : (a, b) => a.unit - b.unit);
+    list.sort(sortBy === "city" ? (a, b) => (a.city || "").localeCompare(b.city || "", "he") || a.unit - b.unit
+    : sortBy === "km" ? (a, b) => (a.km ?? 0) - (b.km ?? 0) || a.unit - b.unit : (a, b) => a.unit - b.unit);
     $("#pCount").textContent = `· ${list.length} סניפים`;
     const shown = showAll ? list : list.slice(0, 30);
     $("#pRows").innerHTML = shown.length ? shown.map((s, i) => {
@@ -632,7 +679,7 @@ async function viewProduct(id) {
       <div class="row ${isTop ? "top" : ""}" style="--i:${animate ? i : 0}">
         <div class="rank">${isTop ? "👑" : sortBy === "price" ? i + 1 : "•"}</div>
         <div class="r-main">
-          <div class="r-chain">${chainTag(s.chain, "sm")} ${s.online ? `<span class="badge gray">אונליין</span>` : ""}</div>
+          <div class="r-chain">${chainTag(s.chain, "sm")} ${s.km > 0.5 ? `<span class="r-km">📍 ${s.km.toFixed(0)} ק"מ</span>` : s.km === 0 && state.loc?.radius ? `<span class="r-km">📍 בעיר</span>` : ""} ${s.online ? `<span class="badge gray">אונליין</span>` : ""}</div>
           <div class="r-store"><b>${esc(s.store)}</b>${s.address ? ` · ${esc(s.address)}` : ""}</div>
           ${s.sale ? `<span class="badge" data-sale="${i}" style="margin-top:6px">🔥 מבצע${s.sale.minQty > 1 ? ` · ${s.sale.minQty} יח'` : ""}${s.sale.club ? " · מועדון" : ""} · פרטים</span>` : ""}
         </div>

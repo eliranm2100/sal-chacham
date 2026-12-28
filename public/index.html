@@ -45,14 +45,25 @@
   <!-- location modal -->
   <dialog class="modal" id="locModal">
     <form method="dialog" class="modal-inner" id="locForm">
-      <div class="modal-emoji">📍</div>
-      <h2>איפה אתם עושים קניות?</h2>
-      <p class="muted">בחרו עיר ונראה לכם את המחירים בכל הסופרים שבה.</p>
-      <div class="field">
-        <input id="locInput" type="text" autocomplete="off" placeholder="הקלידו שם עיר…">
-        <div class="suggest" id="locSuggest"></div>
+      <div id="locStep1">
+        <div class="modal-emoji">📍</div>
+        <h2>איפה אתם עושים קניות?</h2>
+        <p class="muted">בחרו עיר, ואחר כך כמה רחוק אתם מוכנים לנסוע.</p>
+        <div class="field">
+          <input id="locInput" type="text" autocomplete="off" placeholder="הקלידו שם עיר או יישוב…">
+          <div class="suggest" id="locSuggest"></div>
+        </div>
+        <button class="ghost-btn" value="cancel">סגירה</button>
       </div>
-      <button class="ghost-btn" value="cancel">סגירה</button>
+      <div id="locStep2" hidden>
+        <div class="modal-emoji">🚗</div>
+        <h2>כמה רחוק מ<span id="locCity"></span>?</h2>
+        <p class="muted">נראה לכם את הסניפים בכל היישובים בטווח (בקו אווירי).</p>
+        <div class="radii" id="locRadii"></div>
+        <div class="loc-near" id="locNear"></div>
+        <button type="button" class="btn block" id="locOk">הצגת מחירים</button>
+        <div class="loc-links"><button type="button" class="ghost-btn" id="locChange">החלפת עיר</button><button type="button" class="ghost-btn" id="locAll">🌍 כל הארץ</button></div>
+      </div>
     </form>
   </dialog>
 

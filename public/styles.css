@@ -312,6 +312,23 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 16px 80px; min-height: 70vh
 .loc-item { display: block; width: 100%; text-align: start; padding: 13px 16px; border-bottom: 1px solid var(--line); animation: fadeUp .3s var(--ease) both; animation-delay: calc(var(--i, 0) * 25ms); }
 .loc-item:hover, .loc-item.active { background: var(--surface-2); }
 
+.radii { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 18px 0 12px; }
+.rad {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; border-radius: 14px;
+  background: var(--surface-2); border: 2px solid transparent; transition: transform .2s var(--spring), border-color .2s, background .2s;
+}
+.rad b { font-size: 16px; }
+.rad small { font-size: 11px; color: var(--muted); line-height: 1.2; }
+.rad:hover { transform: translateY(-2px); border-color: var(--brand); }
+.rad.on { background: var(--brand); color: #fff; border-color: var(--brand); transform: scale(1.04); }
+.rad.on small { color: rgba(255,255,255,.85); }
+.loc-near { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; font-size: 13px; color: var(--muted); margin-bottom: 16px; min-height: 1.5em; animation: fadeUp .3s var(--ease); }
+.loc-near span { background: var(--surface-2); padding: 2px 8px; border-radius: 999px; color: var(--text); }
+.loc-near small { color: var(--muted); }
+.loc-links { display: flex; justify-content: center; gap: 6px; margin-top: 8px; }
+.r-km { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 600; color: var(--muted); background: var(--surface-2); padding: 2px 8px; border-radius: 999px; }
+@media (max-width: 420px) { .radii { grid-template-columns: repeat(2, 1fr); } }
+
 /* ---------- toast + fly ---------- */
 .toast {
   position: fixed; bottom: 24px; left: 50%; transform: translate(-50%, 140%); z-index: 60; background: var(--text); color: var(--bg);

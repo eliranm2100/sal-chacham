@@ -13,6 +13,7 @@ import { openDb } from "./lib/db.mjs";
 import { bestSale } from "./lib/sales.mjs";
 import { loadImages } from "./lib/images.mjs";
 import { bestName, otherNames, sizeInfo } from "./lib/names.mjs";
+import { loadGeo } from "./lib/geo.mjs";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const OUT = join(HERE, "dist");
@@ -57,9 +58,14 @@ put("stores.json", {
   // [sid, אינדקס רשת, שם, כתובת, עיר, אונליין]
   stores: stores.map((s) => [s.sid, chainIdx.get(s.chain_id), s.name, s.address, s.city, ONLINE.test(s.name + " " + s.sub_chain) ? 1 : 0]),
 });
+// [עיר, סניפים, רשתות, מזרח, צפון] (ק"מ ברשת ישראל, לחישוב "עד X ק"מ")
+const geo = await loadGeo();
+let settlements = [];
+try { settlements = JSON.parse(readFileSync(join(HERE, "data", "settlements.json"), "utf8")); } catch {}
+const codeOf = new Map(settlements.map((s) => [s.name, s.code]));
 put("cities.json", db.prepare(`SELECT s.city, COUNT(*) stores, COUNT(DISTINCT s.chain_id) chains FROM stores s
   WHERE s.city <> '' AND EXISTS (SELECT 1 FROM prices p WHERE p.sid = s.sid LIMIT 1)
-  GROUP BY s.city ORDER BY stores DESC`).all().map((c) => [c.city, c.stores, c.chains]));
+  GROUP BY s.city ORDER BY stores DESC`).all().map((c) => [c.city, c.stores, c.chains, ...(geo[codeOf.get(c.city)] || [])]));
 
 // ---------- מחירים, לפי סדר ברקוד, בקבצים של ~120KB ----------
 const chainOf = new Map(stores.map((s) => [s.sid, chainIdx.get(s.chain_id)]));
