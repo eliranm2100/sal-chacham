@@ -140,7 +140,7 @@ const staticApi = {
 };
 // שורה מהאינדקס (ראו search-worker.js) → אובייקט מוצר
 const fromRow = (p) => ({ v: 2, id: p[0], barcode: p[0], name: p[1], manufacturer: p[2], stores: p[3], chains: p[4], priceMin: p[5], priceMax: p[6], image: p[8],
-  cheapChain: p[9] || "", chainList: p[10] || [], size: p[11] || "", per: p[12] || 0, unit: p[13] || 0, cat: p[14] ?? -1 });
+  cheapChain: p[9] || "", chainList: p[10] || [], size: p[11] || "", per: p[12] || 0, unit: p[13] || 0, cat: p[14] ?? -1, saleMin: p[15] || 0 });
 // שמות הקטגוריות (אותו סדר כמו CATEGORIES ב-lib/names.mjs)
 const CATS = [["תינוקות", "👶"], ["חיות מחמד", "🐶"], ["ניקיון ונייר", "🧻"], ["טיפוח ופארם", "🧴"], ["יין ואלכוהול", "🍷"], ["פירות וירקות", "🍎"], ["משקאות", "🥤"],
   ["חלב, גבינות וביצים", "🥛"], ["בשר, עוף ודגים", "🥩"], ["קפואים", "🧊"], ["חטיפים וממתקים", "🍫"], ["לחם ומאפים", "🍞"], ["מכולת ושימורים", "🥫"]];
@@ -237,8 +237,8 @@ function getPrices(id) {
 }
 
 function remember(p) {
-  const { v, id, name, image, manufacturer, barcode, priceMin, priceMax, stores, chains, cheapChain, chainList, size, per, unit } = p;
-  state.meta[p.id] = { v, id, name, image, manufacturer, barcode, priceMin, priceMax, stores, chains, cheapChain, chainList, size, per, unit };
+  const { v, id, name, image, manufacturer, barcode, priceMin, priceMax, stores, chains, cheapChain, chainList, size, per, unit, saleMin } = p;
+  state.meta[p.id] = { v, id, name, image, manufacturer, barcode, priceMin, priceMax, stores, chains, cheapChain, chainList, size, per, unit, saleMin };
   const keys = Object.keys(state.meta);
   if (keys.length > 300) delete state.meta[keys[0]];
   save("meta", state.meta);
@@ -249,9 +249,9 @@ state.fav = load("fav", {});
 const isFav = (id) => !!state.fav[id];
 function toggleFav(p) {
   if (state.fav[p.id]) delete state.fav[p.id];
-  else { const { id, name, image, manufacturer, barcode, priceMin, priceMax, stores, chains, cheapChain, chainList, size, per, unit } = p; state.fav[p.id] = { v: 2, id, name, image, manufacturer, barcode, priceMin, priceMax, stores, chains, cheapChain, chainList, size, per, unit }; }
+  else { const { id, name, image, manufacturer, barcode, priceMin, priceMax, stores, chains, cheapChain, chainList, size, per, unit, saleMin } = p; state.fav[p.id] = { v: 2, id, name, image, manufacturer, barcode, priceMin, priceMax, stores, chains, cheapChain, chainList, size, per, unit, saleMin }; }
   save("fav", state.fav);
-  toast(state.fav[p.id] ? "★ נוסף למועדפים" : "הוסר מהמועדפים");
+  toast(state.fav[p.id] ? "★ במעקב! נודיע לכם כשהמחיר יורד או כשיש מבצע" : "הוסר מהמעקב");
   renderNav();
   return !!state.fav[p.id];
 }
@@ -794,7 +794,7 @@ async function viewProduct(id) {
         <div class="p-actions">
           <div class="stepper" id="pQty"><button data-d="1">＋</button><span>1</span><button data-d="-1">−</button></div>
           <button class="btn" id="pAdd">＋ הוספה לסל</button>
-          <button class="chip fav-btn ${isFav(id) ? "on" : ""}" id="pFav" aria-pressed="${isFav(id)}">${isFav(id) ? "★ במועדפים" : "☆ למועדפים"}</button>
+          <button class="chip fav-btn ${isFav(id) ? "on" : ""}" id="pFav" aria-pressed="${isFav(id)}">${isFav(id) ? "★ במעקב מחיר" : "☆ מעקב מחיר"}</button>
           <button class="chip" id="pShare">🔗 שיתוף</button>
         </div>
       </div>
@@ -844,7 +844,7 @@ async function viewProduct(id) {
   if (data.names?.length) $("#pNames").innerHTML = `<details class="p-names"><summary>איך הרשתות קוראות למוצר (${data.names.length})</summary><ul>${data.names.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></details>`;
 
   $("#pAdd").addEventListener("click", (e) => addToBasket(prod, qty, e.currentTarget));
-  $("#pFav").addEventListener("click", (e) => { const on = toggleFav(prod); e.currentTarget.classList.toggle("on", on); e.currentTarget.textContent = on ? "★ במועדפים" : "☆ למועדפים"; });
+  $("#pFav").addEventListener("click", (e) => { const on = toggleFav(prod); e.currentTarget.classList.toggle("on", on); e.currentTarget.textContent = on ? "★ במעקב מחיר" : "☆ מעקב מחיר"; });
   $("#pShare").addEventListener("click", () => share(prod.name, `${prod.name}: החל מ-${ils(prod.priceMin ?? Math.min(...data.stores.map((s) => s.price)))} · השוואת מחירים בכל הרשתות`, location.href));
   $("#pClubs").addEventListener("click", openClubs);
   $("#pNoOnline").addEventListener("click", (e) => { noOnline = !noOnline; save("noOnline", noOnline); e.currentTarget.classList.toggle("on", noOnline); first = true; draw(false); });
@@ -1313,21 +1313,70 @@ async function checkDrops() {
   const ids = Object.keys(state.fav);
   if (!ids.length || !window.SAL_STATIC) return;
   const now = await ask({ op: "many", barcodes: ids }).catch(() => []);
+  const notified = load("notified", {}), fresh = [];
   now.forEach((r, i) => {
-    const f = state.fav[ids[i]];
+    const id = ids[i], f = state.fav[id];
     if (!r || !(f.priceMin > 0)) return;
-    if (r[5] <= f.priceMin * 0.97) state.drops[ids[i]] = { was: f.priceMin, now: r[5] };
+    const base = Math.min(f.priceMin, f.saleMin || Infinity);
+    let alert = null;
+    // מבצע חדש (פתוח לכולם) שזול מהמחיר שהיה כששמרו את המוצר
+    if (r[15] > 0 && r[15] <= base * 0.97) alert = { type: "sale", was: f.priceMin, now: r[15] };
+    // או ירידה במחיר הרגיל הזול ביותר
+    else if (r[5] <= f.priceMin * 0.97) alert = { type: "drop", was: f.priceMin, now: r[5] };
+    if (!alert) return;
+    state.drops[id] = alert;
+    const sig = `${r[5]}|${r[15]}`;
+    if (notified[id] !== sig) { fresh.push({ id, f, ...alert }); notified[id] = sig; }
   });
+  save("notified", notified);
   renderNav();
-  const n = Object.keys(state.drops).length;
-  if (n && (location.hash || "#/") === "#/") showDropsBanner();
+  if ((location.hash || "#/") === "#/") showDropsBanner();
+  if (fresh.length) showAlertsPopup(fresh);
+}
+
+// חלון קופץ: מה ירד או נכנס למבצע מאז שהוספתם למעקב (כל שינוי מוצג פעם אחת)
+function showAlertsPopup(list) {
+  list.sort((a, b) => (b.was - b.now) - (a.was - a.now));
+  const dlg = document.createElement("dialog");
+  dlg.className = "modal alerts-modal";
+  dlg.innerHTML = `<div class="modal-inner">
+    <div class="modal-emoji">🔔</div>
+    <h2>יש חדשות על מוצרים שאתם עוקבים אחריהם!</h2>
+    <div class="alert-list">${list.map((a) => `
+      <a class="alert-item" href="#/p/${esc(a.id)}">
+        ${img(a.f.image, "s-img", a.f.name)}
+        <span class="ai-main"><b>${esc(a.f.name)}</b>
+          <span class="${a.type === "sale" ? "ai-sale" : "ai-drop"}">${a.type === "sale" ? "🔥 במבצע" : "⬇ המחיר ירד"}: <b>${ils(a.now)}</b> במקום ${ils(a.was)}</span></span>
+        <span class="ai-save">-${Math.round((1 - a.now / a.was) * 100)}%</span>
+      </a>`).join("")}</div>
+    ${"Notification" in window && Notification.permission === "default" ? `<button type="button" class="btn dark block" id="askNotif">🔔 קבלת התראות גם בטלפון</button>` : ""}
+    <div class="loc-links"><a class="ghost-btn" href="#/fav" id="alertsAll">לכל המוצרים במעקב</a><button type="button" class="ghost-btn" id="alertsClose">סגירה</button></div>
+  </div>`;
+  document.body.append(dlg);
+  dlg.showModal();
+  const close = () => { dlg.close(); dlg.remove(); };
+  dlg.addEventListener("click", async (e) => {
+    if (e.target === dlg || e.target.closest("#alertsClose, #alertsAll, .alert-item")) return close();
+    if (e.target.closest("#askNotif")) {
+      const p = await Notification.requestPermission().catch(() => "denied");
+      e.target.closest("#askNotif").remove();
+      toast(p === "granted" ? "✓ תקבלו התראה בכל פעם שמחיר ירד" : "ההתראות לא אושרו. אפשר לשנות בהגדרות הדפדפן.");
+    }
+  });
+  // התראה של המערכת (אם אושרה), גם כשהאתר ברקע
+  if ("Notification" in window && Notification.permission === "granted") {
+    const top = list[0], more = list.length > 1 ? ` ועוד ${list.length - 1}` : "";
+    navigator.serviceWorker?.ready.then((reg) => reg.showNotification("🔔 סל חכם: ירידת מחיר", {
+      body: `${top.f.name}: ${ils(top.now)} במקום ${ils(top.was)}${more}`, icon: "icon-192.png", badge: "icon-192.png", tag: "price-drop", lang: "he", dir: "rtl",
+    })).catch(() => {});
+  }
 }
 function showDropsBanner() {
   const n = Object.keys(state.drops).length;
   if (!n || $("#dropsBanner")) return;
   const best = Object.entries(state.drops).sort((a, b) => (b[1].was - b[1].now) - (a[1].was - a[1].now))[0];
   app.querySelector(".hero")?.insertAdjacentHTML("afterend", `<a class="drops-banner fade-up" id="dropsBanner" href="#/fav">
-    <span class="db-emoji">🔔</span><span><b>ירידת מחיר ב-${n} ${n === 1 ? "מוצר" : "מוצרים"} מהמועדפים שלך</b>
+    <span class="db-emoji">🔔</span><span><b>ירידת מחיר או מבצע ב-${n} ${n === 1 ? "מוצר" : "מוצרים"} שבמעקב</b>
     <small>${esc(state.fav[best[0]].name)}: ${ils(best[1].now)} במקום ${ils(best[1].was)}</small></span><span class="db-go">לצפייה ←</span></a>`);
 }
 
@@ -1447,11 +1496,11 @@ async function drawHistory(el, id) {
 function viewFav() {
   const list = Object.values(state.fav);
   app.innerHTML = `
-    <div class="res-head fade-up" style="margin-top:24px"><h1>⭐ המועדפים שלי</h1><span class="count">${list.length} מוצרים</span></div>
+    <div class="res-head fade-up" style="margin-top:24px"><h1>⭐ מוצרים במעקב מחיר</h1><span class="count">${list.length} מוצרים</span></div>
     ${list.length ? `<p class="muted" style="margin:0 0 14px">המחירים בכרטיסים הם טווח המחירים בכל הארץ. לחצו על מוצר למחירים באזור שלכם.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px"><button class="btn" id="favAll">🧺 הוספת כולם לסל</button></div>
-    <div class="pgrid" id="favGrid">${list.map((p, i) => productCard(p, i).replace("<div class=\"pc-top\">", state.drops[p.id] ? `<div class="pc-top"><span class="drop-badge">⬇ ירד ל-${ils(state.drops[p.id].now)}</span>` : "<div class=\"pc-top\">")).join("")}</div>`
-    : `<div class="card empty"><div class="big">⭐</div><h3>עוד אין מועדפים</h3><p>בדף של מוצר לחצו על "☆ למועדפים" כדי לשמור אותו כאן, למשל מוצרים שאתם קונים כל שבוע.</p><a class="btn" href="#/">לחיפוש מוצרים</a></div>`}`;
+    <div class="pgrid" id="favGrid">${list.map((p, i) => productCard(p, i).replace("<div class=\"pc-top\">", state.drops[p.id] ? `<div class="pc-top"><span class="drop-badge">${state.drops[p.id].type === "sale" ? "🔥 במבצע" : "⬇ ירד"}: ${ils(state.drops[p.id].now)}</span>` : "<div class=\"pc-top\">")).join("")}</div>`
+    : `<div class="card empty"><div class="big">⭐</div><h3>עוד אין מועדפים</h3><p>בדף של מוצר לחצו על "☆ מעקב מחיר". כשהמחיר יירד או שהמוצר ייכנס למבצע, תקפוץ לכם התראה.</p><a class="btn" href="#/">לחיפוש מוצרים</a></div>`}`;
   $("#favAll")?.addEventListener("click", () => { for (const p of list) if (!state.basket.some((b) => b.id === p.id)) addToBasket(p, 1); toast(`✓ ${list.length} מוצרים בסל`); });
   $("#favGrid")?.addEventListener("click", (e) => {
     const card = e.target.closest("[data-id]"); if (!card) return;
@@ -1564,9 +1613,20 @@ setupDrawer();
 setupNav();
 setupA11y();
 setTimeout(refreshGps, 1500);
+// אפליקציה שנשארה פתוחה ברקע: כשחוזרים אליה אחרי חצי שעה ויש נתונים חדשים, היא מתרעננת (ובודקת שוב את המעקב)
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", async () => {
+  if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
+  if (!window.SAL_STATIC || !hiddenAt || Date.now() - hiddenAt < 30 * 60e3) return;
+  try {
+    const m = await fetch("data/meta.json", { cache: "no-store" }).then((r) => r.json());
+    if (m.build && m.build !== (await dataV)) location.reload();
+  } catch {}
+});
 renderLoc();
 renderCartCount();
 renderDrawer();
 route();
 // במצב סטטי טוענים את אינדקס החיפוש ברקע, כדי שהחיפוש הראשון יהיה מיידי
-if (window.SAL_STATIC) setTimeout(() => ask({ op: "search", term: "חלב" }).catch(() => {}).then(checkDrops), 500);
+// בדיקת המעקב מיד (צריכה רק את רשימת המוצרים, לא את אינדקס החיפוש), ובמקביל הכנת החיפוש
+if (window.SAL_STATIC) { setTimeout(() => checkDrops().catch(() => {}), 300); setTimeout(() => ask({ op: "search", term: "חלב" }).catch(() => {}), 500); }

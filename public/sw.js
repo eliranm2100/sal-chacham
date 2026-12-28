@@ -16,28 +16,42 @@ self.addEventListener("fetch", (e) => {
 });
 
 async function cacheFirst(req, url) {
-  const cache = await caches.open(CACHE);
-  const hit = await cache.match(req);
-  if (hit) return hit;
+  let cache = null;
+  try { cache = await caches.open(CACHE); const hit = await cache.match(req); if (hit) return hit; } catch {}
   const res = await fetch(req);
-  if (res.ok) {
-    await cache.put(req, res.clone());
-    // מוחקים גרסאות ישנות של אותו קובץ
-    for (const k of await cache.keys()) {
-      const u = new URL(k.url);
-      if (u.pathname === url.pathname && u.searchParams.get("v") !== url.searchParams.get("v")) cache.delete(k);
-    }
+  if (res.ok && cache) {
+    // השמירה ברקע: אם נכשלת (למשל אין מספיק מקום בטלפון), הקובץ פשוט מוגש מהרשת
+    const copy = res.clone();
+    (async () => {
+      try {
+        // מוחקים קודם גרסאות ישנות של אותו קובץ, כדי לפנות מקום
+        for (const k of await cache.keys()) {
+          const u = new URL(k.url);
+          if (u.pathname === url.pathname && u.searchParams.get("v") !== url.searchParams.get("v")) await cache.delete(k);
+        }
+        await cache.put(req, copy);
+      } catch {}
+    })();
   }
   return res;
 }
 
 async function networkFirst(req) {
-  const cache = await caches.open(CACHE);
   try {
     const res = await fetch(req, { cache: "no-store" });
-    if (res.ok) cache.put(req, res.clone());
+    if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {}); }
     return res;
   } catch {
-    return (await cache.match(req)) || (await cache.match("./")) || Response.error();
+    try { const c = await caches.open(CACHE); return (await c.match(req)) || (await c.match("./")) || Response.error(); } catch { return Response.error(); }
   }
 }
+
+// לחיצה על התראת מחיר פותחת את רשימת המעקב
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const c of all) { if ("focus" in c) { c.navigate?.("./#/fav"); return c.focus(); } }
+    return self.clients.openWindow("./#/fav");
+  })());
+});

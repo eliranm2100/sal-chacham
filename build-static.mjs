@@ -161,6 +161,10 @@ function emit(barcode, rows, names, info) {
   size += 14 * list.length + 30;
   nPrices += list.length;
   if (size >= BUCKET_BYTES) flush();
+  // מחיר המבצע הזול ביותר שפתוח לכולם (בלי מועדון ובלי תנאי קנייה מינימלית), להתראות על מוצרים במעקב
+  let saleMin = 0;
+  for (const sale of saleOf.values()) if (!sale.club && !saleCondition(sale.desc) && (!saleMin || sale.price < saleMin)) saleMin = sale.price;
+  return saleMin;
 }
 
 const prodInfo = db.prepare("SELECT barcode, name, manufacturer, quantity, unit_qty, unit_measure, weighted FROM products ORDER BY barcode").iterate();
@@ -184,7 +188,7 @@ const finish = () => {
   // [ברקוד, שם, יצרן, סניפים, רשתות, מינ', מקס', שמות נוספים, תמונה, הרשת הכי זולה, מסכת רשתות, גודל, מחלק ליחידת מידה, סוג יחידה]
   const cat = categoryOf(name);
   products.push([String(cur), name, p.manufacturer, rows.length, seen.size, min, max, aliasesOf(cur, name, p.name), imgOf(cur), cheap, mask, size, per ? +per.toFixed(3) : 0, unit, cat]);
-  emit(cur, rows, otherNames(name, [p.name, ...alts]), [name, imgOf(cur), size, rows.length]);
+  products[products.length - 1].push(emit(cur, rows, otherNames(name, [p.name, ...alts]), [name, imgOf(cur), size, rows.length]) || 0);
 };
 for (const r of db.prepare("SELECT barcode, sid, price FROM prices ORDER BY barcode").iterate()) {
   if (r.barcode !== cur) { finish(); cur = r.barcode; rows = []; }

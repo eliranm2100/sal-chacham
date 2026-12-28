@@ -11,7 +11,7 @@ const chainsOf = (mask, names) => {
   return out;
 };
 const unpack = (j) => j.p.map((r) => [r[0], r[1], j.m[r[2]], r[3], r[4], r[5], r[6], r[7] || "", imgUrl(r[0], r[8]),
-  j.c?.[r[9]] || "", r[10] ? chainsOf(r[10], j.c) : [], r[11] || "", r[12] || 0, r[13] || 0, r[14] ?? -1]);
+  j.c?.[r[9]] || "", r[10] ? chainsOf(r[10], j.c) : [], r[11] || "", r[12] || 0, r[13] || 0, r[14] ?? -1, r[15] || 0]);
 const textOf = (p) => [p[1], p[2]];
 const aliasOf = (p) => p[7];
 // גרסת הנתונים מגיעה בכתובת של ה-worker (?d=...), כדי שכל הקבצים יהיו מאותו עדכון
