@@ -1031,13 +1031,13 @@ async function loadSubs() {
   await Promise.all(state.basket.map(async (item) => {
     const me = sizeOf(basketData[item.id]) || sizeOf(state.meta[item.id]);
     let cands = [];
-    try { cands = (await ask({ op: "similar", barcode: String(item.id) })).map(fromRow); } catch {}
+    try { cands = (await ask({ op: "similar", barcode: String(item.id), limit: 40 })).map(fromRow); } catch {}
     // מוצר דומה בגודל קרוב קודם (200 גרם ↔ 200 גרם), ואחריו לפי סדר הדמיון בשם
     const score = (p, i) => {
       if (!me || !(p.per > 0) || p.unit !== me.unit) return i + 50;
       return i + Math.abs(Math.log(p.per / me.per)) * 20;
     };
-    cands = cands.map((p, i) => [p, score(p, i)]).filter(([p]) => !me || !(p.per > 0) || Math.abs(Math.log(p.per / me.per)) < 0.7).sort((a, b) => a[1] - b[1]).slice(0, 4).map(([p]) => p);
+    cands = cands.map((p, i) => [p, score(p, i)]).filter(([p]) => !me || !(p.per > 0) || Math.abs(Math.log(p.per / me.per)) < 0.7).sort((a, b) => a[1] - b[1]).slice(0, 12).map(([p]) => p);
     const withPrices = await Promise.all(cands.map((p) => getPrices(p.id).then((data) => ({ p, byKey: new Map(data.stores.map((s) => [s.key, s])) }), () => null)));
     basketSubs[item.id] = withPrices.filter(Boolean);
   }));
@@ -1078,9 +1078,8 @@ function computeStores() {
     const ps = (basketData?.[item.id]?.stores || []).filter((s) => bOpts.online || !s.online).map((s) => unitPrice(s, item.qty)).sort((a, b) => a - b);
     ref[item.id] = ps.length ? ps[Math.floor((ps.length - 1) / 2)] * item.qty : 0;
   }
-  // (קצת יותר מהחציון: מוצר חסר פירושו לקנות אותו במקום אחר)
   let list = [...stores.values()].map((s) => {
-    const est = s.total + state.basket.reduce((a, item) => a + (s.lines[item.id] ? 0 : ref[item.id] * 1.1), 0);
+    const est = s.total + state.basket.reduce((a, item) => a + (s.lines[item.id] ? 0 : ref[item.id]), 0);
     return { ...s, missing: n - s.have, est };
   });
   // סניפים שחסר בהם חלק גדול מהסל (תחנות דלק, פארם) אחרי הסופרים שיש בהם רוב הסל

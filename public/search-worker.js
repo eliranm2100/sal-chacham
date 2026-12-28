@@ -54,7 +54,7 @@ self.onmessage = async ({ data: { id, op, term, barcode, barcodes, cat, limit = 
         const sim = (q) => { const ws = new Set(q[1].split(" ")); return key.filter((w) => ws.has(w)).length; };
         result = cands.filter(same)
           .map((q) => ({ q, u: mine && q[13] === p[13] ? unitPrice(q) : null, s: sim(q) }))
-          .sort((a, b) => b.s - a.s || (a.u ?? 1e9) - (b.u ?? 1e9) || a.q[5] - b.q[5]).slice(0, 14).map((x) => x.q);
+          .sort((a, b) => b.s - a.s || (a.u ?? 1e9) - (b.u ?? 1e9) || a.q[5] - b.q[5]).slice(0, limit === 200 ? 14 : limit).map((x) => x.q);
       }
     } else if (op === "cat") {
       // קטגוריה: המוצרים הנפוצים ביותר בה
