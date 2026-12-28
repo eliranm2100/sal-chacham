@@ -1031,7 +1031,7 @@ async function loadSubs() {
   await Promise.all(state.basket.map(async (item) => {
     const me = sizeOf(basketData[item.id]) || sizeOf(state.meta[item.id]);
     let cands = [];
-    try { cands = (await ask({ op: "similar", barcode: String(item.id), limit: 40 })).map(fromRow); } catch {}
+    try { cands = (await ask({ op: "similar", barcode: String(item.id), limit: 40, wide: true })).map(fromRow); } catch {}
     // מוצר דומה בגודל קרוב קודם (200 גרם ↔ 200 גרם), ואחריו לפי סדר הדמיון בשם
     const score = (p, i) => {
       if (!me || !(p.per > 0) || p.unit !== me.unit) return i + 50;

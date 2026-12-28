@@ -32,7 +32,7 @@ const byBarcode = async (bc) => (await mainMap).get(bc) || (await fullMap).get(b
 // מחיר ליחידת מידה (ל-100 גרם/מ"ל), רק לאותו סוג יחידה
 const unitPrice = (p) => (p[12] > 0 && p[13] < 2 ? p[5] / p[12] : null);
 
-self.onmessage = async ({ data: { id, op, term, barcode, barcodes, cat, limit = 200 } }) => {
+self.onmessage = async ({ data: { id, op, term, barcode, barcodes, cat, wide, limit = 200 } }) => {
   try {
     let result;
     if (op === "many") {
@@ -48,13 +48,19 @@ self.onmessage = async ({ data: { id, op, term, barcode, barcodes, cat, limit = 
       if (!key.length) result = [];
       else {
         const mine = unitPrice(p);
-        const cands = search(fullReady || (await mainIdx), key[0], pop, 600);
-        const same = (q) => q[0] !== p[0] && q[1].split(" ").some((w) => w === key[0] || w === "ה" + key[0] || w === "ו" + key[0]) && (p[14] < 0 || q[14] === p[14]);
+        const ix = fullReady || (await mainIdx);
+        // תחליף לסל (wide): גם לפי המילה השנייה, כי לפעמים הראשונה היא מותג ("מאמאמיה פיצה" → גם "פיצה")
+        const words = wide ? key.slice(0, 2) : key.slice(0, 1);
+        const seen = new Set(), cands = [];
+        for (const w of words) for (const q of search(ix, w, pop, 600)) if (!seen.has(q[0])) { seen.add(q[0]); cands.push(q); }
+        const has = (q, w) => q[1].split(" ").some((x) => x === w || x === "ה" + w || x === "ו" + w);
+        const same = (q) => q[0] !== p[0] && words.some((w) => has(q, w)) && (p[14] < 0 || q[14] === p[14]);
         // דמיון: כמה ממילות התיאור משותפות (מרשמלו ורוד לבן ↔ מרשמלו לבן)
         const sim = (q) => { const ws = new Set(q[1].split(" ")); return key.filter((w) => ws.has(w)).length; };
+        // לתחליף בסל מעדיפים מוצר שנמכר בהרבה רשתות (סיכוי גבוה שיהיה בסניף שחסר בו); לחלופות בדף המוצר, את הזול
         result = cands.filter(same)
           .map((q) => ({ q, u: mine && q[13] === p[13] ? unitPrice(q) : null, s: sim(q) }))
-          .sort((a, b) => b.s - a.s || (a.u ?? 1e9) - (b.u ?? 1e9) || a.q[5] - b.q[5]).slice(0, limit === 200 ? 14 : limit).map((x) => x.q);
+          .sort((a, b) => b.s - a.s || (wide ? b.q[4] - a.q[4] : 0) || (a.u ?? 1e9) - (b.u ?? 1e9) || a.q[5] - b.q[5]).slice(0, limit === 200 ? 14 : limit).map((x) => x.q);
       }
     } else if (op === "cat") {
       // קטגוריה: המוצרים הנפוצים ביותר בה
