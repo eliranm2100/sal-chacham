@@ -119,6 +119,22 @@ const staticApi = {
     // המחיר החציוני בסניפי הרשת (מייצג סניף רגיל, ולא סניף זול במיוחד כמו באילת)
     for (const [c, list] of unknown) {
       const u = list.sort((a, b) => a.price - b.price)[Math.floor((list.length - 1) / 2)];
+      // יש רשימת סניפים מהאתר הרשמי של הרשת: הסניף הקרוב אליי, עם מרחק וניווט (המחיר כמעט אחיד בכל סניפי הרשת)
+      const br = st.branches?.[c];
+      if (br?.length && near) {
+        let best = null, bkm = Infinity;
+        for (const b of br) {
+          const km = center?.x != null ? Math.hypot(b[3] - center.x, b[4] - center.y) : Infinity;
+          if (!R ? b[2] === city && (best == null || km < bkm) : km < bkm) { best = b; bkm = km; }
+        }
+        // אין סניף של הרשת באזור שבחרתי: לא מציגים אותה
+        if (!best || (R && bkm > R)) continue;
+        stores.push({
+          key: "u" + c, chain: st.chains[c], store: best[0], address: [best[1], best[2]].filter(Boolean).join(", "), city: best[2],
+          km: Number.isFinite(bkm) ? bkm : undefined, exact: !!best[5], x: best[3], y: best[4], price: u.price, online: false, uniform: true, sale: saleOf(u.si),
+        });
+        continue;
+      }
       stores.push({
       key: "u" + c, chain: st.chains[c], store: "מיקום הסניפים לא פורסם", address: `המחיר הנפוץ בסניפי הרשת (${list.length} סניפים). הרשת לא מפרסמת את כתובות הסניפים שלה`, city: "",
       price: u.price, online: false, unknownLoc: true, sale: saleOf(u.si),
@@ -960,7 +976,7 @@ async function viewProduct(id) {
         <div class="rank">${isTop ? "👑" : sortBy === "price" ? i + 1 : "•"}</div>
         <div class="r-main">
           <div class="r-chain">${chainTag(s.chain, "sm")} ${s.km > 0.5 ? `<span class="r-km">📍 ${s.km.toFixed(0)} ק"מ</span>` : s.km === 0 && state.loc?.radius ? `<span class="r-km">📍 בעיר</span>` : ""} ${s.online ? `<span class="badge gray">אונליין</span>` : ""}</div>
-          <div class="r-store"><b>${esc(s.store)}</b>${s.address ? ` · ${esc(s.address)}` : ""}</div>
+          <div class="r-store"><b>${esc(s.store)}</b>${s.address ? ` · ${esc(s.address)}` : ""} ${s.uniform ? `<span class="badge gray" title="הרשת לא מפרסמת מחיר לכל סניף בנפרד; זה המחיר הנפוץ בסניפי הרשת">מחיר הרשת</span>` : ""}</div>
           ${navLinks(s)}
           ${s.sale ? `<span class="badge" data-sale="${i}" style="margin-top:6px">🔥 מבצע${s.sale.minQty > 1 ? ` · ${s.sale.minQty} יח'` : ""}${s.sale.club ? (clubOk(s) ? " · מועדון" : " · מועדון (לא כלול)") : ""}${saleUntil(s.sale) ? ` · עד ${saleUntil(s.sale)}` : ""}${saleCond(s.sale) ? ` · מותנה ב-${ils(saleCond(s.sale))}` : ""} · פרטים</span>` : ""}
         </div>
@@ -1037,9 +1053,21 @@ async function loadSubs() {
       if (!me || !(p.per > 0) || p.unit !== me.unit) return i + 50;
       return i + Math.abs(Math.log(p.per / me.per)) * 20;
     };
-    cands = cands.map((p, i) => [p, score(p, i)]).filter(([p]) => !me || !(p.per > 0) || Math.abs(Math.log(p.per / me.per)) < 0.7).sort((a, b) => a[1] - b[1]).slice(0, 12).map(([p]) => p);
-    const withPrices = await Promise.all(cands.map((p) => getPrices(p.id).then((data) => ({ p, byKey: new Map(data.stores.map((s) => [s.key, s])) }), () => null)));
-    basketSubs[item.id] = withPrices.filter(Boolean);
+    cands = cands.map((p, i) => [p, score(p, i)]).filter(([p]) => !me || !(p.per > 0) || Math.abs(Math.log(p.per / me.per)) < 0.7).sort((a, b) => a[1] - b[1]).slice(0, 20).map(([p]) => p);
+    const withPrices = (await Promise.all(cands.map((p) => getPrices(p.id).then((data) => ({ p, byKey: new Map(data.stores.map((s) => [s.key, s])) }), () => null)))).filter(Boolean);
+    // סדר ההחלפה: הדומה ביותר קודם, ואחריו בכל פעם המוצר שמכסה הכי הרבה סניפים שעדיין חסר בהם
+    // (כך גם סניף שמוכר רק "סוכר 1 ק"ג" בלי "לבן" יקבל תחליף)
+    const have = new Set((basketData[item.id]?.stores || []).map((s) => s.key)), order = [];
+    let pool = withPrices;
+    while (pool.length) {
+      let bi = 0, bn = -1;
+      pool.forEach((c, i) => { let n = 0; for (const k of c.byKey.keys()) if (!have.has(k)) n++; if (n > bn) { bn = n; bi = i; } });
+      if (!order.length) bi = 0; // הראשון תמיד הדומה ביותר
+      else if (bn <= 0) break;
+      const c = pool[bi]; order.push(c); for (const k of c.byKey.keys()) have.add(k);
+      pool = pool.filter((_, i) => i !== bi);
+    }
+    basketSubs[item.id] = order;
   }));
 }
 
@@ -1142,7 +1170,7 @@ function renderBasketResults(animate) {
           <div class="rank">${k < 3 ? medals[k] : k + 1}</div>
           <div>
             <div class="r-chain">${esc(s.chain)} ${s.online ? `<span class="badge gray">אונליין</span>` : ""} ${s.missing ? `<span class="badge">❌ חסר ${s.missing}</span>` : `<span class="badge green">${s.subs ? "יש הכל" : "הכל במלאי"}</span>`}${s.subs ? ` <span class="badge gray">🔁 הוחלפו ${s.subs}</span>` : ""}</div>
-            <div class="r-store">${esc(s.store)}${s.km != null ? ` · ${s.km.toFixed(1)} ק"מ` : ""} · ${esc(s.address)}</div>
+            <div class="r-store">${esc(s.store)}${s.km != null ? ` · ${s.km.toFixed(1)} ק"מ` : ""} · ${esc(s.address)} ${s.uniform ? `<span class="badge gray" title="הרשת לא מפרסמת מחיר לכל סניף בנפרד; זה המחיר הנפוץ בסניפי הרשת">מחיר הרשת</span>` : ""}</div>
             ${navLinks(s)}
           </div>
           <div class="r-price"><div class="now">${ils(s.est)}</div>${s.missing ? `<div class="r-store">${ils(s.total)} על ${n - s.missing} מוצרים</div>` : ""}${i > 0 && s.est - best.est > 0.05 ? `<div class="r-store">+${ils(s.est - best.est)}</div>` : ""}</div>

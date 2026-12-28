@@ -60,9 +60,16 @@ const storeGeo = loadStoreGeo();
 const located = new Map();
 for (const s of stores) { const c = chainIdx.get(s.chain_id), g = located.get(c) || located.set(c, [0, 0]).get(c); g[0]++; if (s.city) g[1]++; }
 const noLoc = [...located].filter(([, [n, l]]) => l / n < 0.2).map(([c]) => c);
+// הסניפים שלהן מהאתר הרשמי (tools/chain-branches.mjs): { אינדקס רשת: [[שם, כתובת, עיר, מזרח, צפון, מדויק]] }
+let branches = {};
+try {
+  for (const [name, list] of Object.entries(JSON.parse(readFileSync(join(HERE, "geo", "branches.json"), "utf8"))))
+    if (nameIdx.has(name) && list.length) branches[nameIdx.get(name)] = list.map((b) => [b.name, b.address, b.city, b.x, b.y, b.exact ? 1 : 0]);
+} catch {}
 put("stores.json", {
   chains: chainList.map((c) => c.name),
   noLoc,
+  branches,
   // [sid, אינדקס רשת, שם, כתובת, עיר, אונליין, מזרח, צפון (מיקום מדויק של הסניף, אם ידוע)]
   stores: stores.map((s) => {
     const g = storeGeo[`${s.chain_id}:${s.store_id}`];
