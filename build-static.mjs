@@ -10,10 +10,12 @@ import { mkdirSync, rmSync, writeFileSync, readFileSync, cpSync } from "node:fs"
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openDb } from "./lib/db.mjs";
-import { bestSale } from "./lib/sales.mjs";
+import { bestSale, saleCondition } from "./lib/sales.mjs";
 import { loadImages } from "./lib/images.mjs";
-import { bestName, otherNames, sizeInfo } from "./lib/names.mjs";
+import { bestName, otherNames, sizeInfo, categoryOf } from "./lib/names.mjs";
 import { loadGeo } from "./lib/geo.mjs";
+import { loadStoreGeo } from "./lib/store-geo.mjs";
+import { loadChainImages } from "./lib/chain-images.mjs";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const OUT = join(HERE, "dist");
@@ -52,11 +54,20 @@ for (const c of chains) {
 const chainList = [...byName.values()].sort((a, b) => b.stores - a.stores);
 const nameIdx = new Map(chainList.map((c, i) => [c.name, i]));
 const chainIdx = new Map(chains.map((c) => [c.chain_id, nameIdx.get(c.name)]));
-const stores = db.prepare("SELECT sid, chain_id, name, address, city, sub_chain FROM stores").all();
+const stores = db.prepare("SELECT sid, chain_id, store_id, name, address, city, sub_chain FROM stores").all();
+const storeGeo = loadStoreGeo();
+// רשתות שלא פרסמו את מיקומי הסניפים שלהן (למשל רמי לוי): פחות מ-20% מהסניפים עם עיר
+const located = new Map();
+for (const s of stores) { const c = chainIdx.get(s.chain_id), g = located.get(c) || located.set(c, [0, 0]).get(c); g[0]++; if (s.city) g[1]++; }
+const noLoc = [...located].filter(([, [n, l]]) => l / n < 0.2).map(([c]) => c);
 put("stores.json", {
   chains: chainList.map((c) => c.name),
-  // [sid, אינדקס רשת, שם, כתובת, עיר, אונליין]
-  stores: stores.map((s) => [s.sid, chainIdx.get(s.chain_id), s.name, s.address, s.city, ONLINE.test(s.name + " " + s.sub_chain) ? 1 : 0]),
+  noLoc,
+  // [sid, אינדקס רשת, שם, כתובת, עיר, אונליין, מזרח, צפון (מיקום מדויק של הסניף, אם ידוע)]
+  stores: stores.map((s) => {
+    const g = storeGeo[`${s.chain_id}:${s.store_id}`];
+    return [s.sid, chainIdx.get(s.chain_id), s.name, s.address, s.city, ONLINE.test(s.name + " " + s.sub_chain) ? 1 : 0, ...(g ? g : [])];
+  }),
 });
 // [עיר, סניפים, רשתות, מזרח, צפון] (ק"מ ברשת ישראל, לחישוב "עד X ק"מ")
 const geo = await loadGeo();
@@ -92,6 +103,9 @@ const aliasesOf = (bc, main, orig) => {
   return [...extra].join(" ").slice(0, 70);
 };
 const images = await loadImages();
+// תמונה: קודם צילום האריזה מרמי לוי ("rl"), אחרת Open Food Facts
+const chainImgs = loadChainImages().yes;
+const imgOf = (bc) => (chainImgs.has(String(bc)) ? "rl" : images[bc]?.u || "");
 
 const products = [];
 const buckets = [];
@@ -101,19 +115,49 @@ const flush = () => {
   writeFileSync(join(OUT, "data", "p", `${buckets.length - 1}.json`), JSON.stringify(bucket));
   bucket = null; size = 0;
 };
-function emit(barcode, rows, names) {
+// ---------- "המציאות באזור": המבצעים החזקים בכל עיר (הנחה של 15% ומעלה, על מוצרים שנמכרים ב-5 סניפים לפחות) ----------
+const cityOf = new Map(stores.map((s) => [s.sid, s.city]));
+const dealsByCity = new Map(), dealProducts = {};
+const addDeal = (city, score, deal) => {
+  const l = dealsByCity.get(city) || dealsByCity.set(city, []).get(city);
+  l.push([score, deal]);
+  if (l.length > 160) { l.sort((a, b) => b[0] - a[0]); l.length = 80; }
+};
+function collectDeals(barcode, info, rows, saleOf) {
+  if (rows.length < 5) return;
+  const best = new Map(); // עיר → המבצע הכי טוב למוצר הזה בעיר
+  for (const r of rows) {
+    const sale = saleOf.get(r.sid);
+    if (!sale || r.price < 2) continue;
+    const pct = 1 - sale.price / r.price;
+    if (pct < 0.15 || pct > 0.7) continue;
+    const city = cityOf.get(r.sid) || "";
+    const cond = saleCondition(sale.desc);
+    const score = pct * Math.log2(2 + rows.length) * (sale.club ? 0.85 : 1) * (cond ? 0.45 : 1);
+    const until = sale.until ? sale.until.slice(8, 10) + "/" + sale.until.slice(5, 7) : "";
+    const deal = [String(barcode), r.sid, r.price, sale.price, sale.minQty || 1, sale.club ? 1 : 0, until, cond];
+    for (const k of [city, "*"]) if (!best.has(k) || best.get(k)[0] < score) best.set(k, [score, deal]);
+  }
+  if (!best.size) return;
+  dealProducts[barcode] = info;
+  for (const [city, [score, deal]] of best) addDeal(city, score, deal);
+}
+
+function emit(barcode, rows, names, info) {
   if (!bucket) { bucket = { sales: [], items: {}, names: {} }; buckets.push(barcode); }
   if (names.length) bucket.names[barcode] = names;
   const promos = promosFor(barcode);
-  const saleIdx = new Map();
+  const saleIdx = new Map(), saleOf = new Map();
   const list = rows.map((r) => {
     const sale = promos.has(r.sid) ? bestSale(r.price, promos.get(r.sid)) : null;
+    if (sale) saleOf.set(r.sid, sale);
     if (!sale) return [r.sid, r.price];
     const k = JSON.stringify(sale);
     if (!saleIdx.has(k)) { saleIdx.set(k, bucket.sales.length); bucket.sales.push([sale.price, sale.minQty, sale.desc, sale.club ? 1 : 0]); }
     return [r.sid, r.price, saleIdx.get(k)];
   });
   bucket.items[barcode] = list;
+  if (saleOf.size) collectDeals(barcode, info, rows, saleOf);
   size += 14 * list.length + 30;
   nPrices += list.length;
   if (size >= BUCKET_BYTES) flush();
@@ -138,8 +182,9 @@ const finish = () => {
   const name = bestName(p.name, alts);
   const [size, per, unit] = sizeInfo(p.quantity, p.unit_qty, p.unit_measure, p.weighted);
   // [ברקוד, שם, יצרן, סניפים, רשתות, מינ', מקס', שמות נוספים, תמונה, הרשת הכי זולה, מסכת רשתות, גודל, מחלק ליחידת מידה, סוג יחידה]
-  products.push([String(cur), name, p.manufacturer, rows.length, seen.size, min, max, aliasesOf(cur, name, p.name), images[cur]?.u || "", cheap, mask, size, per ? +per.toFixed(3) : 0, unit]);
-  emit(cur, rows, otherNames(name, [p.name, ...alts]));
+  const cat = categoryOf(name);
+  products.push([String(cur), name, p.manufacturer, rows.length, seen.size, min, max, aliasesOf(cur, name, p.name), imgOf(cur), cheap, mask, size, per ? +per.toFixed(3) : 0, unit, cat]);
+  emit(cur, rows, otherNames(name, [p.name, ...alts]), [name, imgOf(cur), size, rows.length]);
 };
 for (const r of db.prepare("SELECT barcode, sid, price FROM prices ORDER BY barcode").iterate()) {
   if (r.barcode !== cur) { finish(); cur = r.barcode; rows = []; }
@@ -156,9 +201,43 @@ const pack = (list) => ({ m: makers, c: chainList.map((c) => c.name), p: list.ma
 put("products.json", pack(products.filter((p) => p[3] >= 6)));
 put("products-rest.json", pack(products.filter((p) => p[3] < 6)));
 put("buckets.json", buckets.map(String));
+
+// deals.json: { p: {ברקוד: [שם, תמונה, גודל, סניפים]}, c: {עיר: [[ברקוד, sid, מחיר רגיל, מחיר מבצע, כמות, מועדון, עד], ...]} }
+// העיר "*" = כל הארץ, "" = סניפים בלי מיקום ידוע
+{
+  const c = {}, used = new Set();
+  for (const [city, l] of dealsByCity) {
+    l.sort((a, b) => b[0] - a[0]);
+    c[city] = l.slice(0, city === "*" ? 150 : 60).map(([, d]) => d);
+    for (const d of c[city]) used.add(d[0]);
+  }
+  const p = {};
+  for (const bc of used) p[bc] = dealProducts[bc];
+  put("deals.json", { p, c });
+}
+
+// ---------- היסטוריית מחירים: data/h/<n>.json באותה חלוקה כמו קבצי המחירים ----------
+// { ברקוד: [[יום, מינימום באגורות, ממוצע באגורות], ...] }, יום = ימים מ-1.1.2026
+let nHist = 0, histFrom = null;
+try {
+  const bnums = buckets.map(Number);
+  const bucketOf = (bc) => { let lo = 0, hi = bnums.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (bnums[mid] <= bc) lo = mid; else hi = mid - 1; } return lo; };
+  mkdirSync(join(OUT, "data", "h"), { recursive: true });
+  let cur = -1, acc = {};
+  const flushH = () => { if (cur >= 0) writeFileSync(join(OUT, "data", "h", `${cur}.json`), JSON.stringify(acc)); acc = {}; };
+  for (const r of db.prepare("SELECT barcode, day, min, avg FROM history ORDER BY barcode, day").iterate()) {
+    const b = bucketOf(r.barcode);
+    if (b !== cur) { flushH(); cur = b; }
+    (acc[r.barcode] ||= []).push([r.day, r.min, r.avg]);
+    nHist++;
+    if (histFrom == null || r.day < histFrom) histFrom = r.day;
+  }
+  flushH();
+} catch (e) { console.warn("אין היסטוריית מחירים:", e.message); }
 put("meta.json", {
   lastUpdate: db.prepare("SELECT v FROM meta WHERE k = 'last_ingest'").get()?.v || null,
   chains: chainList,
+  histFrom,
   products: products.length,
   prices: nPrices,
 });
