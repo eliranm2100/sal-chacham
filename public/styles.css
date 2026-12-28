@@ -801,3 +801,5 @@ html.a11y-font body, html.a11y-font button, html.a11y-font input { font-family: 
 .rcpt-btns { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0 4px; }
 .rcpt-btns .btn { flex: 1; min-width: 200px; }
 .pdf-icon { padding: 34px 16px; text-align: center; color: #fff; font-size: 18px; font-weight: 600; }
+.sb-line.subbed span small, .si-sub { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
+.sb-line.subbed { background: var(--brand-soft); border-radius: 8px; padding: 4px 8px; }

@@ -987,7 +987,7 @@ async function viewProduct(id) {
 
 // ---------- basket comparison ----------
 let basketData = null; // {id -> prices}
-const bOpts = { complete: true, online: true, perChain: false };
+const bOpts = { complete: true, online: true, perChain: false, subs: load("subs", true) };
 
 async function viewBasket() {
   if (!state.basket.length) {
@@ -1011,8 +1011,35 @@ async function viewBasket() {
     })));
   if (!location.hash.startsWith("#/basket")) return;
   basketData = Object.fromEntries(results.map((r) => [r.id, r]));
+  if (bOpts.subs && window.SAL_STATIC) {
+    const t = $("#bProgTxt"); if (t) t.textContent = "מחפש מוצרים דומים למקרה שמשהו חסר בסניף…";
+    await loadSubs();
+    if (!location.hash.startsWith("#/basket")) return;
+  }
   await new Promise((r) => setTimeout(r, 250));
   transition(() => renderBasketResults(true));
+}
+
+// ---------- 🔁 החלפה במוצר דומה כשחסר בסניף ----------
+// לכל מוצר בסל: עד 4 מוצרים דומים (אותו סוג, גודל קרוב), עם המחירים שלהם באזור. בסניף שחסר בו המוצר
+// נכנס במקומו הדומה הראשון שיש בסניף, ומסומן "הוחלף"
+let basketSubs = {};
+async function loadSubs() {
+  basketSubs = {};
+  const sizeOf = (d) => (d?.per > 0 ? { per: d.per, unit: d.unit } : null);
+  await Promise.all(state.basket.map(async (item) => {
+    const me = sizeOf(basketData[item.id]) || sizeOf(state.meta[item.id]);
+    let cands = [];
+    try { cands = (await ask({ op: "similar", barcode: String(item.id) })).map(fromRow); } catch {}
+    // מוצר דומה בגודל קרוב קודם (200 גרם ↔ 200 גרם), ואחריו לפי סדר הדמיון בשם
+    const score = (p, i) => {
+      if (!me || !(p.per > 0) || p.unit !== me.unit) return i + 50;
+      return i + Math.abs(Math.log(p.per / me.per)) * 20;
+    };
+    cands = cands.map((p, i) => [p, score(p, i)]).filter(([p]) => !me || !(p.per > 0) || Math.abs(Math.log(p.per / me.per)) < 0.7).sort((a, b) => a[1] - b[1]).slice(0, 4).map(([p]) => p);
+    const withPrices = await Promise.all(cands.map((p) => getPrices(p.id).then((data) => ({ p, byKey: new Map(data.stores.map((s) => [s.key, s])) }), () => null)));
+    basketSubs[item.id] = withPrices.filter(Boolean);
+  }));
 }
 
 function computeStores() {
@@ -1022,12 +1049,24 @@ function computeStores() {
     if (!d) continue;
     for (const s of d.stores) {
       if (!bOpts.online && s.online) continue;
-      if (!stores.has(s.key)) stores.set(s.key, { ...s, total: 0, lines: {}, have: 0 });
+      if (!stores.has(s.key)) stores.set(s.key, { ...s, total: 0, lines: {}, have: 0, subs: 0 });
       const st = stores.get(s.key);
       const u = unitPrice(s, item.qty);
       st.lines[item.id] = { unit: u, total: u * item.qty, sale: s.sale && u < s.price };
       st.total += u * item.qty;
       st.have++;
+    }
+  }
+  // מוצר שחסר בסניף: המוצר הדומה הראשון שכן יש בו
+  if (bOpts.subs) for (const st of stores.values()) for (const item of state.basket) {
+    if (st.lines[item.id]) continue;
+    for (const sub of basketSubs[item.id] || []) {
+      const s = sub.byKey.get(st.key);
+      if (!s) continue;
+      const u = unitPrice(s, item.qty);
+      st.lines[item.id] = { unit: u, total: u * item.qty, sale: s.sale && u < s.price, sub: sub.p };
+      st.total += u * item.qty; st.have++; st.subs++;
+      break;
     }
   }
   const n = state.basket.length;
@@ -1089,6 +1128,7 @@ function renderBasketResults(animate) {
       <button class="chip ${bOpts.complete ? "on" : ""}" data-opt="complete">✓ רק סניפים עם כל המוצרים</button>
       <button class="chip ${bOpts.perChain ? "on" : ""}" data-opt="perChain">סניף אחד לכל רשת</button>
       <button class="chip ${bOpts.online ? "on" : ""}" data-opt="online">כולל אונליין</button>
+      <button class="chip ${bOpts.subs ? "on" : ""}" data-opt="subs" title="כשמוצר חסר בסניף, נכניס במקומו את המוצר הכי דומה שיש בו">🔁 החלפה במוצר דומה כשחסר</button>
       <button class="chip" id="bClubs">${clubsLabel()}</button>
     </div>
     ${list.length ? `
@@ -1099,7 +1139,7 @@ function renderBasketResults(animate) {
           <div class="ch">${esc(s.chain)}</div>
           <div class="st">${esc(s.store)}</div>
           <div class="tot" data-n="${s.total}">${ils(s.total)}</div>
-          <div class="miss">${s.missing ? `חסרים ${s.missing} מוצרים` : "כל המוצרים במלאי ✓"}</div>
+          <div class="miss">${s.missing ? `חסרים ${s.missing} מוצרים` : s.subs ? "יש הכל, עם החלפות" : "כל המוצרים במלאי ✓"}${s.subs ? ` · 🔁 הוחלפו ${s.subs}` : ""}</div>
         </div>`).join("")}
     </div>
     ${worst && worst.total - best.total > 0.5 ? `
@@ -1149,7 +1189,7 @@ function renderBasketResults(animate) {
         <div class="row ${i === 0 ? "top" : ""}" data-row="${i}" style="--i:${animate ? i : 0};cursor:pointer;${anim}">
           <div class="rank">${i < 3 ? medals[i] : i + 1}</div>
           <div>
-            <div class="r-chain">${esc(s.chain)} ${s.online ? `<span class="badge gray">אונליין</span>` : ""} ${s.missing ? `<span class="badge">חסרים ${s.missing}</span>` : `<span class="badge green">הכל במלאי</span>`}</div>
+            <div class="r-chain">${esc(s.chain)} ${s.online ? `<span class="badge gray">אונליין</span>` : ""} ${s.missing ? `<span class="badge">❌ חסר ${s.missing}</span>` : `<span class="badge green">${s.subs ? "יש הכל" : "הכל במלאי"}</span>`}${s.subs ? ` <span class="badge gray">🔁 הוחלפו ${s.subs}</span>` : ""}</div>
             <div class="r-store">${esc(s.store)} · ${esc(s.address)}</div>
             ${navLinks(s)}
           </div>
@@ -1163,6 +1203,11 @@ function renderBasketResults(animate) {
   app.querySelector(".toggles").addEventListener("click", (e) => {
     const b = e.target.closest("[data-opt]"); if (!b) return;
     bOpts[b.dataset.opt] = !bOpts[b.dataset.opt];
+    if (b.dataset.opt === "subs") {
+      save("subs", bOpts.subs);
+      // החלפות דורשות לטעון מוצרים דומים; אם עוד לא נטענו, טוענים עכשיו
+      if (bOpts.subs && window.SAL_STATIC && !Object.keys(basketSubs).length) { b.textContent = "🔁 מחפש מוצרים דומים…"; return loadSubs().then(() => renderBasketResults(false)); }
+    }
     renderBasketResults(false);
   });
   const toggleBreak = (i) => {
@@ -1172,8 +1217,9 @@ function renderBasketResults(animate) {
     const s = list[i];
     row.insertAdjacentHTML("beforeend", `<div class="store-break">${state.basket.map((b) => {
       const l = s.lines[b.id];
+      if (l?.sub) return `<div class="sb-line subbed"><span>🔁 <b>${esc(l.sub.name)}</b> ×${b.qty} ${l.sale ? "🔥" : ""}<small>במקום: ${esc(b.name)} (לא נמכר בסניף)</small></span><b>${ils(l.total)}</b></div>`;
       return l ? `<div class="sb-line"><span>${esc(b.name)} ×${b.qty} ${l.sale ? "🔥" : ""}</span><b>${ils(l.total)}</b></div>`
-               : `<div class="sb-line miss"><span>${esc(b.name)}</span><span>לא נמכר בסניף</span></div>`;
+               : `<div class="sb-line miss"><span>❌ ${esc(b.name)}</span><span>חסר בסניף${bOpts.subs ? ", ואין מוצר דומה" : ""}</span></div>`;
     }).join("")}
       <div class="sb-actions"><button class="btn shop-here" data-shop="${i}">🛒 קנייה בסניף הזה</button><button class="ghost-btn shop-here" data-wa="${i}">📤 וואטסאפ</button></div></div>`);
   };
@@ -1305,7 +1351,8 @@ async function viewDeals() {
 function waShare(store) {
   const lines = state.basket.map((b) => {
     const l = store?.lines?.[b.id];
-    return `• ${b.name}${b.qty > 1 ? ` ×${b.qty}` : ""}${l ? ` – ${ils(l.total)}` : ""}`;
+    if (l?.sub) return `• ${l.sub.name}${b.qty > 1 ? ` ×${b.qty}` : ""} – ${ils(l.total)} (במקום ${b.name})`;
+    return `• ${b.name}${b.qty > 1 ? ` ×${b.qty}` : ""}${l ? ` – ${ils(l.total)}` : store ? " (חסר בסניף)" : ""}`;
   });
   const head = store ? `🛒 רשימת קניות ב${store.chain} ${store.store}` : "🛒 רשימת קניות";
   const total = store ? `\nסה"כ: ${ils(store.total)}` : "";
@@ -1365,7 +1412,7 @@ function viewShop() {
         <button class="shop-item ${done[b.id] ? "done" : ""}" data-id="${esc(b.id)}">
           <span class="tick">${done[b.id] ? "✓" : ""}</span>
           ${img(b.image, "s-img", b.name)}
-          <span class="si-name">${esc(b.name)}${b.qty > 1 ? ` <b>×${b.qty}</b>` : ""}</span>
+          <span class="si-name">${line(b)?.sub ? `🔁 ${esc(line(b).sub.name)}<small class="si-sub">במקום: ${esc(b.name)}</small>` : esc(b.name)}${b.qty > 1 ? ` <b>×${b.qty}</b>` : ""}</span>
           ${line(b) ? `<span class="si-price">${ils(line(b).total)}${line(b).sale ? " 🔥" : ""}</span>` : shopStore ? `<span class="si-price muted">לא בסניף</span>` : ""}
         </button>`).join("") || `<div class="card empty"><div class="big">🧺</div><h3>הסל ריק</h3></div>`}</div>
       <div class="shop-actions">
