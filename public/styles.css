@@ -620,3 +620,98 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 16px 80px; min-height: 70vh
 .ph { background: radial-gradient(circle at 30% 25%, var(--brand-soft), var(--surface-2) 70%) !important; color: var(--text); text-shadow: 0 6px 18px rgba(0,0,0,.12); }
 .pc-img.ph { font-size: 64px; }
 @media (max-width: 980px) { .top-links a[data-nav="status"] { display: none; } }
+
+/* ---------- ניווט לסניף ---------- */
+.nav-links { display: inline-flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.nav-links a { font-size: 12px; font-weight: 600; text-decoration: none; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); padding: 4px 10px; border-radius: 999px; transition: background .2s, transform .2s var(--spring); }
+.nav-links a:hover { background: var(--brand-soft); transform: translateY(-1px); }
+
+/* ---------- רשימות, מצב קנייה, מועדונים ---------- */
+.drawer-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.drawer-tools .ghost-btn { text-align: center; text-decoration: none; padding: 9px 6px; background: var(--surface); border: 1px solid var(--line); }
+.drawer-tools #clearBtn { grid-column: 1 / -1; }
+.save-list { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.save-list input { flex: 1; min-width: 180px; }
+.list-actions { display: flex; gap: 6px; align-items: center; }
+.list-actions .btn { padding: 9px 14px; }
+.sb-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.sb-actions .btn { padding: 10px 16px; }
+.shop-head { position: sticky; top: 64px; z-index: 5; background: var(--bg); padding: 18px 0 10px; }
+.shop-head h1 { margin: 0 0 6px; font-size: 26px; }
+.shop-sum { font-size: 15px; color: var(--muted); }
+.shop-sum b { color: var(--text); }
+.shop-list { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.shop-item {
+  display: grid; grid-template-columns: 40px 52px 1fr auto; gap: 12px; align-items: center; padding: 12px 14px; text-align: start;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 18px; font-size: 17px; transition: opacity .3s, transform .2s var(--spring);
+}
+.shop-item:active { transform: scale(.98); }
+.shop-item .tick { width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--brand); display: grid; place-items: center; font-weight: 900; color: #fff; font-size: 20px; transition: background .2s; }
+.shop-item.done { opacity: .5; }
+.shop-item.done .tick { background: var(--brand); animation: pop .35s var(--spring); }
+.shop-item.done .si-name { text-decoration: line-through; }
+.si-name { font-weight: 600; line-height: 1.3; }
+.si-price { font-weight: 800; white-space: nowrap; }
+.shop-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 18px; }
+.club-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin: 14px 0 8px; text-align: start; max-height: 45vh; overflow-y: auto; }
+.club-item { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 12px; background: var(--surface-2); cursor: pointer; }
+.club-item input { width: 18px; height: 18px; accent-color: var(--brand); }
+@media (max-width: 720px) {
+  .shop-head { top: 56px; }
+  .shop-item { grid-template-columns: 36px 44px 1fr auto; padding: 10px; font-size: 16px; }
+  .shop-item .s-img { width: 44px; height: 44px; }
+}
+
+/* ---------- נגישות ---------- */
+.skip-link { position: absolute; top: -100px; inset-inline-start: 12px; z-index: 100; background: var(--brand); color: #fff; padding: 10px 16px; border-radius: 12px; font-weight: 700; }
+.skip-link:focus { top: 12px; }
+:focus-visible { outline: 3px solid #3b82f6; outline-offset: 2px; border-radius: 6px; }
+.a11y-btn {
+  position: fixed; bottom: 20px; inset-inline-start: 16px; z-index: 36; width: 46px; height: 46px; border-radius: 50%;
+  background: #1d4ed8; color: #fff; font-size: 24px; display: grid; place-items: center; box-shadow: var(--shadow-lg);
+}
+.a11y-panel {
+  position: fixed; bottom: 76px; inset-inline-start: 16px; z-index: 37; width: min(300px, calc(100vw - 32px)); padding: 14px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow-lg); display: flex; flex-wrap: wrap; gap: 6px;
+}
+.a11y-panel[hidden] { display: none; }
+.a11y-panel h3 { width: 100%; margin: 0 0 4px; }
+.a11y-panel .chip { box-shadow: none; font-size: 14px; }
+.access { padding: 24px 28px; margin-top: 24px; line-height: 1.8; }
+.access h1 { margin-top: 0; }
+.access h2 { font-size: 19px; margin: 20px 0 6px; }
+html.a11y-big { font-size: 118%; }
+html.a11y-big body { font-size: 19px; }
+html.a11y-contrast { --bg: #000; --surface: #000; --surface-2: #111; --text: #fff; --muted: #fff; --line: #fff; --brand: #ffd400; --brand-2: #ffd400; --brand-soft: #222; --accent: #ff6b6b; --glass: #000; }
+html.a11y-contrast img { filter: contrast(1.1); }
+html.a11y-contrast .btn, html.a11y-contrast .search-go, html.a11y-contrast .chip.on { color: #000 !important; }
+html.a11y-contrast .bg-blobs { display: none; }
+html.a11y-links a { text-decoration: underline !important; text-underline-offset: 3px; outline: 1px dashed currentColor; }
+html.a11y-still *, html.a11y-still *::before, html.a11y-still *::after { animation: none !important; transition: none !important; }
+html.a11y-font body, html.a11y-font button, html.a11y-font input { font-family: Arial, "Segoe UI", sans-serif !important; letter-spacing: .02em; }
+@media (max-width: 720px) {
+  .a11y-btn { bottom: calc(78px + env(safe-area-inset-bottom)); width: 40px; height: 40px; font-size: 20px; }
+  .a11y-panel { bottom: calc(126px + env(safe-area-inset-bottom)); }
+}
+
+/* סרגל רשתות: שורות במקום גלילה, והמיון בשורה משלו */
+.res-bar { grid-template-columns: minmax(0, 1fr) !important; }
+.res-bar .sort { justify-self: start; }
+.filters.chips-wrap { flex-wrap: wrap; overflow: visible; padding-bottom: 4px; }
+.chips-wrap:not(.expanded) .extra { display: none; }
+.more-chips { background: var(--surface-2); color: var(--brand); font-weight: 700; }
+.store-tools + .filters, #pFilters { margin-bottom: 6px; }
+.res-bar .sort { order: -1; }
+.legal-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin-top: 14px; font-size: 14px; }
+.legal-links a { color: var(--muted); text-decoration: none; }
+.legal-links a:hover { color: var(--text); text-decoration: underline; }
+.access ul { padding-inline-start: 22px; }
+.access li { margin-bottom: 6px; }
+@media (max-width: 720px) { .access { padding: 18px 16px; } .access h1 { font-size: 24px; } }
+/* כפתור הנגישות בצד שמאל, כדי לא להסתיר תוכן; שורת המיון נשברת לשורות בטלפון במקום להיחתך */
+.a11y-btn { inset-inline-start: auto; left: 14px; }
+.a11y-panel { inset-inline-start: auto; left: 14px; }
+@media (max-width: 720px) {
+  .sort { flex-wrap: wrap; overflow: visible; }
+  .a11y-btn { left: 10px; width: 38px; height: 38px; font-size: 19px; opacity: .92; }
+}

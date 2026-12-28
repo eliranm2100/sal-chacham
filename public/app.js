@@ -1,4 +1,5 @@
-import { toITM } from "./itm.js";
+import { toITM, fromITM } from "./itm.js";
+import { TERMS, PRIVACY, ACCESS } from "./legal.js";
 
 // ---------- helpers ----------
 const $ = (s, el = document) => el.querySelector(s);
@@ -111,7 +112,7 @@ const staticApi = {
         if (km == null && s[6] != null && center?.x != null) km = Math.hypot(s[6] - center.x, s[7] - center.y);
       }
       stores.push({
-        key: String(sid), chain: st.chains[s[1]], store: s[2], address: [s[3], s[4]].filter(Boolean).join(", "), city: s[4], km, exact: s[6] != null,
+        key: String(sid), chain: st.chains[s[1]], store: s[2], address: [s[3], s[4]].filter(Boolean).join(", "), city: s[4], km, exact: s[6] != null, x: s[6], y: s[7],
         price, online: !!s[5], sale: saleOf(si),
       });
     }
@@ -162,8 +163,41 @@ function toast(msg) {
   t.textContent = msg;
   t.classList.add("show");
   clearTimeout(toast.t);
-  toast.t = setTimeout(() => t.classList.remove("show"), 2400);
+  // הודעה ארוכה נשארת יותר זמן כדי שיספיקו לקרוא
+  toast.t = setTimeout(() => t.classList.remove("show"), Math.max(2400, msg.length * 75));
 }
+
+// ---------- נגישות ----------
+const A11Y = [["big", "🔠 הגדלת טקסט"], ["contrast", "🌓 ניגודיות גבוהה"], ["links", "🔗 הדגשת קישורים"], ["still", "⏸️ עצירת אנימציות"], ["font", "🔤 גופן קריא"]];
+let a11y = load("a11y", {});
+const applyA11y = () => { for (const [k] of A11Y) document.documentElement.classList.toggle("a11y-" + k, !!a11y[k]); };
+applyA11y();
+function setupA11y() {
+  const btn = $("#a11yBtn"), panel = $("#a11yPanel");
+  const draw = () => {
+    panel.innerHTML = `<h3>נגישות</h3>${A11Y.map(([k, t]) => `<button type="button" class="chip ${a11y[k] ? "on" : ""}" data-a="${k}" aria-pressed="${!!a11y[k]}">${t}</button>`).join("")}
+      <button type="button" class="ghost-btn" data-a="reset">איפוס</button><a href="#/access" class="ghost-btn">הצהרת נגישות</a>`;
+  };
+  btn.addEventListener("click", () => { panel.hidden = !panel.hidden; btn.setAttribute("aria-expanded", !panel.hidden); if (!panel.hidden) { draw(); panel.querySelector("button")?.focus(); } });
+  panel.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-a]");
+    if (e.target.closest("a")) panel.hidden = true;
+    if (!b) return;
+    if (b.dataset.a === "reset") a11y = {}; else a11y[b.dataset.a] = !a11y[b.dataset.a];
+    save("a11y", a11y); applyA11y(); draw();
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") panel.hidden = true; });
+}
+function viewLegal(html) {
+  app.innerHTML = `<article class="card access fade-up">${html}</article>`;
+  $("#wipeData")?.addEventListener("click", () => {
+    try { localStorage.clear(); } catch {}
+    caches?.keys().then((ks) => ks.forEach((k) => caches.delete(k))).catch(() => {});
+    toast("🗑️ כל הנתונים נמחקו מהמכשיר");
+    setTimeout(() => location.reload(), 1200);
+  });
+}
+const viewAccess = () => viewLegal(ACCESS);
 
 function countUp(el, to, ms = 900) {
   const start = performance.now();
@@ -228,7 +262,51 @@ const saleCond = (sale) => +(String(sale?.desc || "").match(/מות(?:נה)?\s*(
 const saleUntil = (sale) => sale?.desc?.match(/בתוקף עד (\d\d\/\d\d)/)?.[1] || "";
 
 // effective unit price at a given quantity (bundle sales need the minimum quantity)
-const unitPrice = (s, qty = 1) => (s.sale && qty >= s.sale.minQty ? s.sale.price : s.price);
+// מבצע מועדון נכלל רק אם אין בחירה של מועדונים, או שהרשת ברשימת המועדונים שלי
+state.clubs = load("clubs", null);
+const clubOk = (s) => !s.sale?.club || state.clubs == null || state.clubs.includes(s.chain);
+const unitPrice = (s, qty = 1) => (s.sale && clubOk(s) && qty >= s.sale.minQty ? s.sale.price : s.price);
+
+// בחירת המועדונים שאני חבר בהם (נשמר בדפדפן)
+async function openClubs() {
+  let chains = [];
+  try { chains = (await storesById()).chains; } catch {}
+  const sel = new Set(state.clubs ?? chains);
+  const dlg = document.createElement("dialog");
+  dlg.className = "modal";
+  dlg.innerHTML = `<div class="modal-inner">
+    <div class="modal-emoji">💳</div><h2>המועדונים שלי</h2>
+    <p class="muted">מבצעי מועדון יחושבו רק ברשתות שבהן אתם חברים. בשאר הרשתות נציג את המחיר הרגיל.</p>
+    <div class="club-list">${chains.map((c) => `<label class="club-item"><input type="checkbox" value="${esc(c)}" ${sel.has(c) ? "checked" : ""}> ${chainTag(c, "sm")}</label>`).join("")}</div>
+    <div class="loc-links"><button type="button" class="ghost-btn" data-all="1">סימון הכל</button><button type="button" class="ghost-btn" data-all="0">ניקוי הכל</button></div>
+    <button type="button" class="btn block" id="clubsOk" style="margin-top:10px">שמירה</button>
+    <button type="button" class="ghost-btn" id="clubsReset" style="margin-top:6px">כל מבצעי המועדון (ברירת מחדל)</button></div>`;
+  document.body.append(dlg);
+  dlg.showModal();
+  const close = () => { dlg.close(); dlg.remove(); };
+  dlg.addEventListener("click", (e) => {
+    const all = e.target.closest("[data-all]");
+    if (all) dlg.querySelectorAll("input").forEach((i) => (i.checked = all.dataset.all === "1"));
+    if (e.target.closest("#clubsOk")) {
+      const picked = [...dlg.querySelectorAll("input:checked")].map((i) => i.value);
+      state.clubs = picked.length === chains.length ? null : picked;
+      save("clubs", state.clubs); close(); toast("💳 המועדונים נשמרו"); prices.clear(); route();
+    }
+    if (e.target.closest("#clubsReset")) { state.clubs = null; save("clubs", null); close(); prices.clear(); route(); }
+    if (e.target === dlg) close();
+  });
+}
+const clubsLabel = () => (state.clubs == null ? "💳 כל המועדונים" : `💳 מועדונים: ${state.clubs.length}`);
+
+// ניווט לסניף: לנקודה המדויקת אם ידועה, אחרת לפי שם הסניף והכתובת
+function navLinks(s) {
+  if (!s || s.online || s.unknownLoc) return "";
+  let w, g;
+  if (s.x != null) { const [lat, lon] = fromITM(s.x, s.y); const ll = `${lat.toFixed(6)},${lon.toFixed(6)}`; w = `https://waze.com/ul?ll=${ll}&navigate=yes`; g = `https://www.google.com/maps/dir/?api=1&destination=${ll}`; }
+  else if (s.address) { const q = encodeURIComponent(`${s.chain} ${s.store} ${s.address}`); w = `https://waze.com/ul?q=${q}&navigate=yes`; g = `https://www.google.com/maps/search/?api=1&query=${q}`; }
+  else return "";
+  return `<span class="nav-links"><a href="${w}" target="_blank" rel="noopener" aria-label="ניווט ב-Waze אל ${esc(s.store)}">🚗 Waze</a><a href="${g}" target="_blank" rel="noopener" aria-label="ניווט במפות Google אל ${esc(s.store)}">🗺️ מפות</a></span>`;
+}
 
 // ---------- location ----------
 function renderLoc() {
@@ -269,6 +347,43 @@ async function drawRadius() {
   $("#locNear").innerHTML = locRadius
     ? `כולל: ${near.slice(0, 12).map((c) => `<span>${esc(c.city)}${c.city === me.city ? "" : ` <small>${dist(me, c).toFixed(0)} ק"מ</small>`}</span>`).join("")}${near.length > 12 ? `<span>ועוד ${near.length - 12}</span>` : ""}`
     : hasGeo ? "" : `<span class="muted">אין לנו מיקום מדויק ליישוב הזה, לכן מוצגים רק הסניפים שבו.</span>`;
+}
+
+// ---------- GPS ----------
+// קודם מיקום מהיר (רשת/וויי-פיי), ואם נכשל או לוקח יותר מדי זמן, ניסיון שני עם GPS מדויק
+const getPos = (opts) => new Promise((ok, fail) => navigator.geolocation.getCurrentPosition(ok, fail, opts));
+async function locateMe() {
+  if (!navigator.geolocation) throw { code: 0 };
+  let pos;
+  try { pos = await getPos({ enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }); }
+  catch (e) { if (e.code === 1) throw e; pos = await getPos({ enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }); }
+  const [x, y] = toITM(pos.coords.latitude, pos.coords.longitude);
+  const all = await getCities().catch(() => []);
+  const near = all.filter((c) => c.x != null).sort((a, c) => dist({ x, y }, a) - dist({ x, y }, c))[0];
+  if (!near || dist({ x, y }, near) > 40) return null;
+  return { city: near.city, x: +x.toFixed(2), y: +y.toFixed(2) };
+}
+function gpsError(e) {
+  const isIOS = /iPhone|iPad/.test(navigator.userAgent);
+  const msg = e?.code === 1
+    ? (isIOS ? "המיקום חסום. בהגדרות האייפון: פרטיות ← שירותי מיקום ← Safari ← 'בזמן השימוש', ואז נסו שוב."
+             : "המיקום חסום. לחצו על סמל המנעול ליד כתובת האתר ← הרשאות ← מיקום ← 'אפשר', ואז נסו שוב.")
+    : e?.code === 0 ? "הדפדפן לא תומך באיתור מיקום. בחרו עיר מהרשימה."
+    : "לא הצלחנו לאתר את המיקום (אולי ה-GPS כבוי). הדליקו מיקום בטלפון ונסו שוב, או בחרו עיר.";
+  toast(msg);
+}
+// מי שבחר "לפי המיקום שלי": כשנכנסים שוב לאתר המיקום מתעדכן לבד (רק אם כבר יש הרשאה, בלי לשאול שוב)
+async function refreshGps() {
+  if (state.loc?.x == null || !navigator.permissions) return;
+  try {
+    if ((await navigator.permissions.query({ name: "geolocation" })).state !== "granted") return;
+    const p = await locateMe();
+    if (!p || Math.hypot(p.x - state.loc.x, p.y - state.loc.y) < 0.5) return;
+    state.loc = { ...state.loc, ...p };
+    save("loc2", state.loc); prices.clear(); renderLoc();
+    toast("📍 המיקום עודכן");
+    if (/^#\/(p|deals|basket)/.test(location.hash)) route();
+  } catch {}
 }
 
 function setupLoc() {
@@ -318,19 +433,17 @@ function setupLoc() {
     finish({ label: gps ? `המיקום שלי + ${locRadius} ק"מ` : locLabel(locChosen.city, locRadius), city: locChosen.city, radius: locRadius, ...(gps ? { x: locChosen.x, y: locChosen.y } : {}) });
   });
   // "לפי המיקום שלי": GPS → היישוב הקרוב, והמרחקים נמדדים מהנקודה המדויקת
-  $("#locGps").addEventListener("click", () => {
-    if (!navigator.geolocation) return toast("הדפדפן לא תומך באיתור מיקום");
-    const b = $("#locGps"); b.disabled = true; b.textContent = "מאתר מיקום…";
-    navigator.geolocation.getCurrentPosition(async (pos) => {
-      b.disabled = false; b.textContent = "📡 לפי המיקום שלי";
-      const [x, y] = toITM(pos.coords.latitude, pos.coords.longitude);
-      const all = await getCities().catch(() => []);
-      const near = all.filter((c) => c.x != null).sort((a, c) => dist({ x, y }, a) - dist({ x, y }, c))[0];
-      if (!near || dist({ x, y }, near) > 40) return toast("נראה שאתם מחוץ לישראל. בחרו עיר מהרשימה.");
-      locChosen = { city: near.city, x: +x.toFixed(2), y: +y.toFixed(2) };
+  $("#locGps").addEventListener("click", async () => {
+    const b = $("#locGps"); b.disabled = true; b.textContent = "📡 מאתר את המיקום שלך…";
+    const reset = () => { b.disabled = false; b.textContent = "📡 לפי המיקום שלי"; };
+    try {
+      const p = await locateMe();
+      reset();
+      if (!p) return toast("נראה שאתם מחוץ לישראל. בחרו עיר מהרשימה.");
+      locChosen = p;
       if (!locRadius) locRadius = 10;
       openLoc(2, true);
-    }, () => { b.disabled = false; b.textContent = "📡 לפי המיקום שלי"; toast("לא הצלחנו לאתר מיקום. אפשר לבחור עיר מהרשימה."); }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
+    } catch (e) { reset(); gpsError(e); }
   });
   $("#locChange").addEventListener("click", () => openLoc(1));
   $("#locAll").addEventListener("click", () => finish(null));
@@ -426,7 +539,13 @@ function renderDrawer() {
     </div>`).join("");
   const n = state.basket.length;
   foot.innerHTML = `<button class="btn block" id="compareBtn">🏆 איפה הכי זול לקנות את הסל? (${n} מוצרים)</button>
-    <div style="display:flex;gap:6px;margin-top:6px"><button class="ghost-btn" id="shareBasket" style="flex:1">🔗 שיתוף הסל</button><button class="ghost-btn" id="clearBtn" style="flex:1">ריקון הסל</button></div>`;
+    <div class="drawer-tools">
+      <a class="ghost-btn" href="#/shop" id="goShop">🛒 מצב קנייה</a>
+      <a class="ghost-btn" href="#/lists" id="goLists">📂 הרשימות שלי</a>
+      <button class="ghost-btn" id="waBasket">📤 וואטסאפ</button>
+      <button class="ghost-btn" id="shareBasket">🔗 שיתוף</button>
+      <button class="ghost-btn" id="clearBtn">ריקון הסל</button>
+    </div>`;
 }
 
 function setupDrawer() {
@@ -442,6 +561,8 @@ function setupDrawer() {
       if (b.dataset.act === "dec") it.qty > 1 ? setQty(id, it.qty - 1) : removeItem(id, row);
       if (b.dataset.act === "del") removeItem(id, row);
     }
+    if (e.target.closest("#goShop, #goLists")) openDrawer(false);
+    if (e.target.closest("#waBasket")) waShare(null);
     if (e.target.closest("#shareBasket")) share("הסל שלי", `רשימת קניות (${state.basket.length} מוצרים) · איפה הכי זול`, basketLink());
     if (e.target.closest("#compareBtn")) { openDrawer(false); location.hash = "#/basket"; }
     if (e.target.closest("#clearBtn")) { state.basket = []; save("basket", []); renderCartCount(); renderDrawer(); if (location.hash.startsWith("#/basket")) route(); }
@@ -612,7 +733,7 @@ async function viewResults(term, cat = null) {
   const counts = new Map();
   for (const p of items) for (const c of p.chainList || []) counts.set(c, (counts.get(c) || 0) + 1);
   const chainsHere = [...counts].sort((a, b) => b[1] - a[1]);
-  $("#rChains").innerHTML = chainsHere.length ? [`<button class="chip on" data-c="">כל הרשתות</button>`, ...chainsHere.map(([c, n]) => `<button class="chip" data-c="${esc(c)}">${chainTag(c, "xs")} <small>${n}</small></button>`)].join("") : "";
+  collapseChips($("#rChains"), chainsHere.length ? [`<button class="chip on" data-c="">כל הרשתות</button>`, ...chainsHere.map(([c, n]) => `<button class="chip" data-c="${esc(c)}">${chainTag(c, "xs")} <small>${n}</small></button>`)].join("") : "");
 
   const draw = () => {
     let list = chain ? items.filter((p) => p.chainList?.includes(chain)) : items.slice();
@@ -686,6 +807,7 @@ async function viewProduct(id) {
       <input class="st-filter" id="pFilter" type="search" placeholder="סינון לפי עיר, רחוב או שם סניף…">
       <div class="sort" id="pSort"><button class="on" data-s="price">לפי מחיר</button>${state.loc?.radius ? `<button data-s="km">הכי קרוב</button>` : ""}<button data-s="city">לפי עיר</button></div>
       <button class="chip ${noOnline ? "on" : ""}" id="pNoOnline">ללא אונליין</button>
+      <button class="chip" id="pClubs">${clubsLabel()}</button>
     </div>
     <div class="filters" id="pFilters"></div>
     <div class="rows" id="pRows">${Array.from({ length: 6 }, () => `<div class="sk" style="height:72px;border-radius:18px"></div>`).join("")}</div>`;
@@ -720,6 +842,7 @@ async function viewProduct(id) {
   $("#pAdd").addEventListener("click", (e) => addToBasket(prod, qty, e.currentTarget));
   $("#pFav").addEventListener("click", (e) => { const on = toggleFav(prod); e.currentTarget.classList.toggle("on", on); e.currentTarget.textContent = on ? "★ במועדפים" : "☆ למועדפים"; });
   $("#pShare").addEventListener("click", () => share(prod.name, `${prod.name}: החל מ-${ils(prod.priceMin ?? Math.min(...data.stores.map((s) => s.price)))} · השוואת מחירים בכל הרשתות`, location.href));
+  $("#pClubs").addEventListener("click", openClubs);
   $("#pNoOnline").addEventListener("click", (e) => { noOnline = !noOnline; save("noOnline", noOnline); e.currentTarget.classList.toggle("on", noOnline); first = true; draw(false); });
   $("#pQty").addEventListener("click", (e) => {
     const b = e.target.closest("[data-d]"); if (!b) return;
@@ -742,7 +865,7 @@ async function viewProduct(id) {
     draw(true);
   };
   const chains = [...new Set(data.stores.map((s) => s.chain))];
-  $("#pFilters").innerHTML = [`<button class="chip on" data-c="">כל הרשתות</button>`, ...chains.map((c) => `<button class="chip" data-c="${esc(c)}">${chainTag(c, "xs")}</button>`)].join("");
+  collapseChips($("#pFilters"), [`<button class="chip on" data-c="">כל הרשתות</button>`, ...chains.map((c) => `<button class="chip" data-c="${esc(c)}">${chainTag(c, "xs")}</button>`)].join(""));
   $("#pFilters").addEventListener("click", (e) => { const b = e.target.closest("[data-c]"); if (b) setChain(b.dataset.c); });
   $("#pChains").addEventListener("click", (e) => {
     const b = e.target.closest("[data-chain]"); if (!b) return;
@@ -806,7 +929,8 @@ async function viewProduct(id) {
         <div class="r-main">
           <div class="r-chain">${chainTag(s.chain, "sm")} ${s.km > 0.5 ? `<span class="r-km">📍 ${s.km.toFixed(0)} ק"מ</span>` : s.km === 0 && state.loc?.radius ? `<span class="r-km">📍 בעיר</span>` : ""} ${s.online ? `<span class="badge gray">אונליין</span>` : ""}</div>
           <div class="r-store"><b>${esc(s.store)}</b>${s.address ? ` · ${esc(s.address)}` : ""}</div>
-          ${s.sale ? `<span class="badge" data-sale="${i}" style="margin-top:6px">🔥 מבצע${s.sale.minQty > 1 ? ` · ${s.sale.minQty} יח'` : ""}${s.sale.club ? " · מועדון" : ""}${saleUntil(s.sale) ? ` · עד ${saleUntil(s.sale)}` : ""}${saleCond(s.sale) ? ` · מותנה ב-${ils(saleCond(s.sale))}` : ""} · פרטים</span>` : ""}
+          ${navLinks(s)}
+          ${s.sale ? `<span class="badge" data-sale="${i}" style="margin-top:6px">🔥 מבצע${s.sale.minQty > 1 ? ` · ${s.sale.minQty} יח'` : ""}${s.sale.club ? (clubOk(s) ? " · מועדון" : " · מועדון (לא כלול)") : ""}${saleUntil(s.sale) ? ` · עד ${saleUntil(s.sale)}` : ""}${saleCond(s.sale) ? ` · מותנה ב-${ils(saleCond(s.sale))}` : ""} · פרטים</span>` : ""}
         </div>
         <div class="r-price">
           <div class="now">${ils(s.unit * qty)}</div>
@@ -933,6 +1057,7 @@ function renderBasketResults(animate) {
       <button class="chip ${bOpts.complete ? "on" : ""}" data-opt="complete">✓ רק סניפים עם כל המוצרים</button>
       <button class="chip ${bOpts.perChain ? "on" : ""}" data-opt="perChain">סניף אחד לכל רשת</button>
       <button class="chip ${bOpts.online ? "on" : ""}" data-opt="online">כולל אונליין</button>
+      <button class="chip" id="bClubs">${clubsLabel()}</button>
     </div>
     ${list.length ? `
     <div class="podium" style="margin-top:22px">
@@ -954,7 +1079,7 @@ function renderBasketResults(animate) {
       return `<div class="pair-card fade-up" style="${anim}">
         <div class="pair-head">💡 <b>טיפ: קנייה בשני סניפים</b> <span>חוסכים עוד <b>${ils(best.total - pr.total)}</b> לעומת הסניף הזול ביותר</span></div>
         <div class="pair-grid">${[[pr.A, pr.pA, pr.pB], [pr.B, pr.pB, pr.pA]].map(([s, mine, other]) => `
-          <div class="pair-store">${chainTag(s.chain, "sm")}<div class="r-store">${esc(s.store)}${s.km != null ? ` · ${s.km.toFixed(1)} ק"מ` : ""}</div>
+          <div class="pair-store">${chainTag(s.chain, "sm")}<div class="r-store">${esc(s.store)}${s.km != null ? ` · ${s.km.toFixed(1)} ק"מ` : ""}</div>${navLinks(s)}
             <ul>${state.basket.filter((b) => mine.get(b.id) != null && (other.get(b.id) == null || mine.get(b.id) < other.get(b.id) || (mine === pr.pA && mine.get(b.id) === other.get(b.id)))).map((b) => `<li><span>${esc(b.name)}${b.qty > 1 ? ` ×${b.qty}` : ""}</span><b>${ils(mine.get(b.id))}</b></li>`).join("")}</ul>
           </div>`).join("")}</div>
         <div class="pair-total">סה"כ בשני הסניפים: <b>${ils(pr.total)}</b></div>
@@ -968,6 +1093,7 @@ function renderBasketResults(animate) {
           <div>
             <div class="r-chain">${esc(s.chain)} ${s.online ? `<span class="badge gray">אונליין</span>` : ""} ${s.missing ? `<span class="badge">חסרים ${s.missing}</span>` : `<span class="badge green">הכל במלאי</span>`}</div>
             <div class="r-store">${esc(s.store)} · ${esc(s.address)}</div>
+            ${navLinks(s)}
           </div>
           <div class="r-price"><div class="now">${ils(s.total)}</div>${i > 0 && !s.missing && !best.missing ? `<div class="r-store">+${ils(s.total - best.total)}</div>` : ""}</div>
         </div>`).join("")}
@@ -975,6 +1101,7 @@ function renderBasketResults(animate) {
 
   if (animate) app.querySelectorAll(".pod [data-n]").forEach((el) => countUp(el, +el.dataset.n, 1200));
   $("#editBasket").addEventListener("click", () => openDrawer(true));
+  $("#bClubs").addEventListener("click", openClubs);
   app.querySelector(".toggles").addEventListener("click", (e) => {
     const b = e.target.closest("[data-opt]"); if (!b) return;
     bOpts[b.dataset.opt] = !bOpts[b.dataset.opt];
@@ -989,9 +1116,16 @@ function renderBasketResults(animate) {
       const l = s.lines[b.id];
       return l ? `<div class="sb-line"><span>${esc(b.name)} ×${b.qty} ${l.sale ? "🔥" : ""}</span><b>${ils(l.total)}</b></div>`
                : `<div class="sb-line miss"><span>${esc(b.name)}</span><span>לא נמכר בסניף</span></div>`;
-    }).join("")}</div>`);
+    }).join("")}
+      <div class="sb-actions"><button class="btn shop-here" data-shop="${i}">🛒 קנייה בסניף הזה</button><button class="ghost-btn shop-here" data-wa="${i}">📤 וואטסאפ</button></div></div>`);
   };
-  $("#bRows")?.addEventListener("click", (e) => { const r = e.target.closest("[data-row]"); if (r) toggleBreak(+r.dataset.row); });
+  $("#bRows")?.addEventListener("click", (e) => {
+    const sh = e.target.closest("[data-shop]"), wa = e.target.closest("[data-wa]");
+    if (sh) { shopStore = list[+sh.dataset.shop]; location.hash = "#/shop"; return; }
+    if (wa) return waShare(list[+wa.dataset.wa]);
+    if (e.target.closest(".nav-links, .shop-here")) return;
+    const r = e.target.closest("[data-row]"); if (r) toggleBreak(+r.dataset.row);
+  });
   app.querySelectorAll("[data-jump]").forEach((p) => p.addEventListener("click", () => {
     const i = +p.dataset.jump, row = app.querySelector(`[data-row="${i}"]`);
     row?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1000,6 +1134,22 @@ function renderBasketResults(animate) {
 }
 
 // ---------- router ----------
+// סרגל רשתות: עד 8 רשתות גלויות ושאר בלחיצה על "עוד" (בלי גלילה הצידה ובלי חיתוך)
+function collapseChips(el, html, max = 8) {
+  if (!el) return;
+  el.innerHTML = html;
+  el.classList.add("chips-wrap");
+  const chips = [...el.querySelectorAll("[data-c]")];
+  if (chips.length <= max + 1) return;
+  chips.slice(max + 1).forEach((c) => c.classList.add("extra"));
+  el.insertAdjacentHTML("beforeend", `<button type="button" class="chip more-chips" aria-expanded="false">＋ עוד ${chips.length - max - 1} רשתות</button>`);
+  el.querySelector(".more-chips").addEventListener("click", (e) => {
+    const open = el.classList.toggle("expanded");
+    e.currentTarget.textContent = open ? "פחות ▲" : `＋ עוד ${chips.length - max - 1} רשתות`;
+    e.currentTarget.setAttribute("aria-expanded", open);
+  });
+}
+
 // ---------- categories ----------
 const catTiles = (active = null) => CAT_ORDER.map((i, k) => `<a class="cat-tile ${i === active ? "on" : ""}" href="#/c/${i}" style="--i:${k}"><span>${CATS[i][1]}</span>${esc(CATS[i][0])}</a>`).join("");
 
@@ -1029,13 +1179,14 @@ async function viewDeals() {
     const pct = 1 - sale / reg;
     const km = center && s[6] != null ? Math.hypot(s[6] - center.x, s[7] - center.y) : near?.get(s[4]);
     if (state.loc?.radius && s[6] != null && km > state.loc.radius) continue;
-    const d = { bc, sid, reg, sale, minQty, club, until, cond, pct, km, chain: st.chains[s[1]], store: s[2], city: s[4], info: data.p[bc] || ["", "", "", 0] };
+    const d = { bc, sid, reg, sale, minQty, club, until, cond, pct, km, chain: st.chains[s[1]], store: s[2], city: s[4], x: s[6], y: s[7], address: [s[3], s[4]].filter(Boolean).join(", "), info: data.p[bc] || ["", "", "", 0] };
+    if (club && state.clubs != null && !state.clubs.includes(d.chain)) continue;
     if (!best.has(bc) || best.get(bc).pct < pct) best.set(bc, d);
   }
   let items = [...best.values()], chain = "", sort = "pct";
   if (!items.length) { $("#dGrid").outerHTML = `<div class="card empty"><div class="big">🔍</div><h3>לא מצאנו מבצעים חזקים באזור הזה כרגע</h3><p>נסו רדיוס גדול יותר או "כל הארץ".</p></div>`; return; }
   const counts = new Map(); for (const d of items) counts.set(d.chain, (counts.get(d.chain) || 0) + 1);
-  $("#dChains").innerHTML = [`<button class="chip on" data-c="">כל הרשתות</button>`, ...[...counts].sort((a, b) => b[1] - a[1]).map(([c, n]) => `<button class="chip" data-c="${esc(c)}">${chainTag(c, "xs")} <small>${n}</small></button>`)].join("");
+  collapseChips($("#dChains"), [`<button class="chip on" data-c="">כל הרשתות</button>`, ...[...counts].sort((a, b) => b[1] - a[1]).map(([c, n]) => `<button class="chip" data-c="${esc(c)}">${chainTag(c, "xs")} <small>${n}</small></button>`)].join(""));
   const IMG = "https://images.openfoodfacts.org/images/products/";
   const dealImg = (d) => { const u = d.info[1]; return !u ? "" : u === "rl" ? `https://img.rami-levy.co.il/product/${d.bc}/small.jpg` : u.startsWith("http") ? u : IMG + u; };
   const draw = () => {
@@ -1048,6 +1199,7 @@ async function viewDeals() {
         <h3 class="pc-name">${esc(d.info[0])}</h3>
         <div class="pc-chains">${chainTag(d.chain, "sm")}${d.km != null && d.km > 0.3 ? `<span class="r-km">📍 ${d.km.toFixed(d.km < 10 ? 1 : 0)} ק"מ</span>` : ""}</div>
         <div class="pc-sub">${esc(d.store)}${d.city ? ` · ${esc(d.city)}` : ""}</div>
+        ${navLinks(d)}
         <div class="pc-foot"><div class="pc-prices">
           <div class="pc-price">${ils(d.sale)}</div>
           <div class="pc-range"><s>${ils(d.reg)}</s> · חוסכים ${ils(d.reg - d.sale)}${d.minQty > 1 ? ` ליח'` : ""}</div>
@@ -1057,6 +1209,7 @@ async function viewDeals() {
       </article>`).join("");
   };
   $("#dGrid").onclick = (e) => {
+    if (e.target.closest(".nav-links")) return;
     const card = e.target.closest("[data-id]"); if (!card) return;
     const d = best.get(card.dataset.id);
     const p = state.meta[d.bc] || { id: d.bc, barcode: d.bc, name: d.info[0], image: dealImg(d), size: d.info[2] };
@@ -1067,6 +1220,86 @@ async function viewDeals() {
   $("#dChains").onclick = (e) => { const b = e.target.closest("[data-c]"); if (!b) return; chain = b.dataset.c; $("#dChains").querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === b)); draw(); };
   $("#dSort").onclick = (e) => { const b = e.target.closest("[data-s]"); if (!b) return; sort = b.dataset.s; $("#dSort").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); draw(); };
   draw();
+}
+
+// ---------- WhatsApp: רשימת הקניות כטקסט מסודר ----------
+function waShare(store) {
+  const lines = state.basket.map((b) => {
+    const l = store?.lines?.[b.id];
+    return `• ${b.name}${b.qty > 1 ? ` ×${b.qty}` : ""}${l ? ` – ${ils(l.total)}` : ""}`;
+  });
+  const head = store ? `🛒 רשימת קניות ב${store.chain} ${store.store}` : "🛒 רשימת קניות";
+  const total = store ? `\nסה"כ: ${ils(store.total)}` : "";
+  const text = `${head}\n${lines.join("\n")}${total}\n\nהשוואת מחירים בכל הרשתות: ${basketLink()}`;
+  open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+}
+
+// ---------- saved lists (קנייה שבועית, לחג...) ----------
+state.lists = load("lists", []);
+function viewLists() {
+  const n = state.basket.length;
+  app.innerHTML = `
+    <div class="res-head fade-up" style="margin-top:24px"><h1>📂 הרשימות שלי</h1><span class="count">${state.lists.length} רשימות</span></div>
+    <div class="card" style="padding:16px;margin-bottom:16px">
+      <b>שמירת הסל הנוכחי (${n} מוצרים) כרשימה</b>
+      <div class="save-list"><input id="listName" class="st-filter" placeholder="שם הרשימה, למשל: קנייה שבועית" maxlength="40"><button class="btn" id="listSave" ${n ? "" : "disabled"}>שמירה</button></div>
+    </div>
+    <div class="rows">${state.lists.length ? state.lists.map((l, i) => `
+      <div class="row" style="--i:${i}">
+        <div class="rank">📝</div>
+        <div class="r-main"><div class="r-chain">${esc(l.name)}</div><div class="r-store">${l.items.length} מוצרים · נשמרה ${new Date(l.saved).toLocaleDateString("he-IL")}</div></div>
+        <div class="list-actions"><button class="btn" data-load="${i}">לסל</button><button class="ghost-btn" data-del="${i}">מחיקה</button></div>
+      </div>`).join("") : `<div class="card empty"><div class="big">📝</div><h3>עוד אין רשימות שמורות</h3><p>בנו סל, תנו לו שם ושמרו. בפעם הבאה הוא יחכה לכם כאן בלחיצה אחת.</p></div>`}</div>`;
+  $("#listSave")?.addEventListener("click", () => {
+    const name = $("#listName").value.trim() || `רשימה ${state.lists.length + 1}`;
+    state.lists.unshift({ name, items: state.basket.map((b) => ({ ...b })), saved: Date.now() });
+    save("lists", state.lists); toast(`💾 "${name}" נשמרה`); viewLists();
+  });
+  app.querySelector(".rows").addEventListener("click", (e) => {
+    const ld = e.target.closest("[data-load]"), del = e.target.closest("[data-del]");
+    if (ld) { state.basket = state.lists[+ld.dataset.load].items.map((b) => ({ ...b })); save("basket", state.basket); renderCartCount(); renderDrawer(); toast("🧺 הרשימה נטענה לסל"); openDrawer(true); }
+    if (del) { state.lists.splice(+del.dataset.del, 1); save("lists", state.lists); viewLists(); }
+  });
+}
+
+// ---------- shopping mode: רשימה עם וי בזמן הקנייה בסופר ----------
+let shopStore = null, wakeLock = null;
+async function keepAwake() { try { wakeLock = await navigator.wakeLock?.request("screen"); } catch {} }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && location.hash.startsWith("#/shop")) keepAwake(); });
+function viewShop() {
+  const done = load("shopDone", {});
+  keepAwake();
+  const draw = () => {
+    const items = [...state.basket].sort((a, b) => !!done[a.id] - !!done[b.id]);
+    const got = state.basket.filter((b) => done[b.id]).length;
+    const line = (b) => shopStore?.lines?.[b.id];
+    const spent = state.basket.filter((b) => done[b.id] && line(b)).reduce((s, b) => s + line(b).total, 0);
+    app.innerHTML = `
+      <div class="shop-head fade-up">
+        <h1>🛒 מצב קנייה</h1>
+        ${shopStore ? `<div class="r-chain">${chainTag(shopStore.chain, "sm")} <span class="muted">${esc(shopStore.store)}</span></div>${navLinks(shopStore)}` : `<p class="muted">טיפ: בהשוואת הסל לחצו על סניף ואז "קנייה בסניף הזה" כדי לראות את המחירים שלו כאן.</p>`}
+        <div class="progress"><i style="width:${state.basket.length ? (got / state.basket.length) * 100 : 0}%"></i></div>
+        <div class="shop-sum"><b>${got} מתוך ${state.basket.length}</b> בעגלה${shopStore ? ` · ${ils(spent)} מתוך ${ils(shopStore.total)}` : ""}</div>
+      </div>
+      <div class="shop-list">${items.map((b) => `
+        <button class="shop-item ${done[b.id] ? "done" : ""}" data-id="${esc(b.id)}">
+          <span class="tick">${done[b.id] ? "✓" : ""}</span>
+          ${img(b.image, "s-img", b.name)}
+          <span class="si-name">${esc(b.name)}${b.qty > 1 ? ` <b>×${b.qty}</b>` : ""}</span>
+          ${line(b) ? `<span class="si-price">${ils(line(b).total)}${line(b).sale ? " 🔥" : ""}</span>` : shopStore ? `<span class="si-price muted">לא בסניף</span>` : ""}
+        </button>`).join("") || `<div class="card empty"><div class="big">🧺</div><h3>הסל ריק</h3></div>`}</div>
+      <div class="shop-actions">
+        <button class="btn" id="shopWa">📤 שליחה בוואטסאפ</button>
+        <button class="ghost-btn" id="shopReset">התחלה מחדש</button>
+      </div>`;
+  };
+  draw();
+  app.onclick = (e) => {
+    const it = e.target.closest(".shop-item");
+    if (it) { const id = it.dataset.id; done[id] ? delete done[id] : (done[id] = true); save("shopDone", done); navigator.vibrate?.(15); draw(); }
+    if (e.target.closest("#shopReset")) { for (const k in done) delete done[k]; save("shopDone", done); draw(); }
+    if (e.target.closest("#shopWa")) waShare(shopStore);
+  };
 }
 
 // ---------- price-drop alerts for favorites ----------
@@ -1289,6 +1522,13 @@ function route() {
   const h = location.hash || "#/";
   window.scrollTo({ top: 0 });
   setTimeout(renderNav);
+  app.onclick = null;
+  if (wakeLock && !h.startsWith("#/shop")) { wakeLock.release?.().catch(() => {}); wakeLock = null; }
+  if (h.startsWith("#/lists")) return transition(viewLists);
+  if (h.startsWith("#/shop")) return transition(viewShop);
+  if (h.startsWith("#/access")) return transition(viewAccess);
+  if (h.startsWith("#/terms")) return transition(() => viewLegal(TERMS));
+  if (h.startsWith("#/privacy")) return transition(() => viewLegal(PRIVACY));
   if (h.startsWith("#/fav")) return transition(viewFav);
   if (h.startsWith("#/deals")) return transition(viewDeals);
   if (h.startsWith("#/c/")) return transition(() => { viewResults("", +h.slice(4)); });
@@ -1309,13 +1549,17 @@ api("status").then((st) => {
     <details class="sources">
       <summary>נתונים רשמיים מקבצי שקיפות המחירים של ${st.chains.length} רשתות · ${st.prices.toLocaleString("he-IL")} מחירים · עודכן ${t(st.lastUpdate)} · מתעדכן כל שעה ${st.updating ? "· 🔄 מתעדכן עכשיו" : ""}</summary>
       <div class="src-grid">${st.chains.map((c) => `<div class="src ${c.last_error ? "bad" : ""}"><b>${esc(c.name)}</b><span>${c.stores} סניפים · ${c.last_error ? "⚠️ " + esc(c.last_error) : "עודכן " + t(c.last_ok)}</span></div>`).join("")}</div>
-      <p class="muted">המקור: הקבצים שכל רשת מחויבת לפרסם לפי חוק שקיפות המחירים. רשימת הרשתות: <a href="https://www.gov.il/he/pages/cpfta_prices_regulations" target="_blank" rel="noopener">gov.il</a></p>
+    </details>
+    <nav class="legal-links" aria-label="מידע משפטי"><a href="#/terms">תקנון ותנאי שימוש</a><a href="#/privacy">מדיניות פרטיות</a><a href="#/access">הצהרת נגישות</a><a href="#/status">מצב הרשתות</a></nav>
+    <details hidden><p class="muted">המקור: הקבצים שכל רשת מחויבת לפרסם לפי חוק שקיפות המחירים. רשימת הרשתות: <a href="https://www.gov.il/he/pages/cpfta_prices_regulations" target="_blank" rel="noopener">gov.il</a></p>
     </details>`;
 }).catch(() => {});
 document.addEventListener("click", (e) => { if (!e.target.closest("#search")) $("#qSuggest")?.classList.remove("open"); }, { capture: true });
 setupLoc();
 setupDrawer();
 setupNav();
+setupA11y();
+setTimeout(refreshGps, 1500);
 renderLoc();
 renderCartCount();
 renderDrawer();
