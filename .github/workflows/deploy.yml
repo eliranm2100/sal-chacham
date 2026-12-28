@@ -1,0 +1,57 @@
+# פרסום מהיר של שינויי קוד: בונה את האתר מהנתונים האחרונים שכבר שמורים (בלי לשאוב מחדש), תוך כמה דקות.
+# רץ במקביל לעדכון המחירים השעתי.
+name: פרסום קוד
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# שינוי חדש מבטל פרסום קודם שעוד לא הסתיים (הגרסה האחרונה היא שקובעת)
+concurrency:
+  group: deploy-code
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: הנתונים האחרונים (מהעדכון השעתי)
+        uses: actions/cache/restore@v4
+        with:
+          path: data
+          key: sal-db-deploy-${{ github.run_id }}
+          restore-keys: sal-db-
+
+      - name: בניית האתר
+        run: node --no-warnings build-static.mjs
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - id: deploy
+        uses: actions/deploy-pages@v4

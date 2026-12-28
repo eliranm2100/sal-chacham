@@ -1,12 +1,11 @@
 # עדכון מחירים כל שעה ופרסום האתר ב-GitHub Pages
+# (שינויי קוד מתפרסמים בנפרד ומהר יותר דרך deploy.yml, בלי לחכות לשאיבת המחירים)
 name: עדכון מחירים
 
 on:
   schedule:
     - cron: "17 * * * *"
   workflow_dispatch:
-  push:
-    branches: [main]
 
 permissions:
   contents: read
@@ -21,9 +20,6 @@ jobs:
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 340
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -60,12 +56,27 @@ jobs:
           path: data
           key: sal-db-${{ github.run_id }}
 
+      # השאיבה לוקחת זמן; לפני הבנייה לוקחים את הקוד העדכני ביותר, כדי לא לדרוס גרסה חדשה שעלתה בינתיים
+      - name: קוד עדכני
+        run: git fetch --depth=1 origin main && git reset --hard origin/main
+
       - name: בניית האתר
         run: node --no-warnings build-static.mjs
 
-      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+
+  deploy:
+    needs: update
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
       - id: deploy
         uses: actions/deploy-pages@v4
