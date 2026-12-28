@@ -168,9 +168,13 @@ function toast(msg) {
 }
 
 // ---------- נגישות ----------
-const A11Y = [["big", "🔠 הגדלת טקסט"], ["contrast", "🌓 ניגודיות גבוהה"], ["links", "🔗 הדגשת קישורים"], ["still", "⏸️ עצירת אנימציות"], ["font", "🔤 גופן קריא"]];
+const A11Y = [["dark", "🌙 מצב כהה"], ["big", "🔠 הגדלת טקסט"], ["contrast", "🌓 ניגודיות גבוהה"], ["links", "🔗 הדגשת קישורים"], ["still", "⏸️ עצירת אנימציות"], ["font", "🔤 גופן קריא"]];
 let a11y = load("a11y", {});
-const applyA11y = () => { for (const [k] of A11Y) document.documentElement.classList.toggle("a11y-" + k, !!a11y[k]); };
+const applyA11y = () => {
+  for (const [k] of A11Y) document.documentElement.classList.toggle("a11y-" + k, !!a11y[k]);
+  document.documentElement.dataset.theme = a11y.dark ? "dark" : "light";
+  document.querySelector("meta[name=theme-color]")?.setAttribute("content", a11y.dark ? "#0b110e" : "#ffffff");
+};
 applyA11y();
 function setupA11y() {
   const btn = $("#a11yBtn"), panel = $("#a11yPanel");
