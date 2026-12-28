@@ -39,19 +39,22 @@ self.onmessage = async ({ data: { id, op, term, barcode, barcodes, cat, limit = 
       result = await Promise.all(barcodes.map(byBarcode));
     } else if (op === "similar") {
       // חלופות זולות יותר: אותה קטגוריה ואותו סוג יחידה, שם דומה, ומחיר נמוך יותר ל-100 גרם/מ"ל
+      // מוצרים דומים (גם של יצרנים אחרים): אותו סוג מוצר, ממוינים מהזול ל-100 גרם/מ"ל
       const p = await byBarcode(barcode);
-      const mine = p && unitPrice(p);
-      if (!mine || p[14] < 0) result = [];
+      // סוג המוצר: המילה הראשונה בשם שאינה מספר, יחידה או שם היצרן ("מרשמלו", "חלב", "קפה")
+      const maker = new Set((p?.[2] || "").split(" "));
+      const UNITS = /^(גרם|גר'?|ג'|ליטר|ל'|מ"ל|מל|ק"ג|קג|יח'?|יחידות|מארז|בקבוק|חטיף|אסם|עלית|תנובה|שטראוס)$/;
+      const key = p ? p[1].split(" ").filter((w) => w.length > 1 && !/\d/.test(w) && !maker.has(w) && !UNITS.test(w)).slice(0, 3) : [];
+      if (!key.length) result = [];
       else {
-        // המילים שמתארות את סוג המוצר: שלוש המילים הראשונות בשם, בלי מספרים ובלי שם היצרן
-        const maker = new Set((p[2] || "").split(" "));
-        const UNITS = /^(גרם|גר'?|ג'|ליטר|ל'|מ"ל|מל|ק"ג|קג|יח'?|יחידות|מארז|בקבוק)$/;
-        const key = p[1].split(" ").filter((w) => w.length > 1 && !/\d/.test(w) && !maker.has(w) && !UNITS.test(w)).slice(0, 3);
-        const need = Math.min(2, key.length);
-        const shares = (q) => { const ws = new Set(q[1].split(" ")); return key.filter((w) => ws.has(w)).length >= need; };
-        const cands = search(fullReady || (await mainIdx), key.slice(0, 2).join(" "), pop, 400);
-        result = cands.filter((q) => q[0] !== p[0] && q[14] === p[14] && q[13] === p[13] && q[4] >= 3 && shares(q) && unitPrice(q) && unitPrice(q) < mine * 0.92)
-          .sort((a, b) => unitPrice(a) - unitPrice(b)).slice(0, 8);
+        const mine = unitPrice(p);
+        const cands = search(fullReady || (await mainIdx), key[0], pop, 600);
+        const same = (q) => q[0] !== p[0] && q[1].split(" ").some((w) => w === key[0] || w === "ה" + key[0] || w === "ו" + key[0]) && (p[14] < 0 || q[14] === p[14]);
+        // דמיון: כמה ממילות התיאור משותפות (מרשמלו ורוד לבן ↔ מרשמלו לבן)
+        const sim = (q) => { const ws = new Set(q[1].split(" ")); return key.filter((w) => ws.has(w)).length; };
+        result = cands.filter(same)
+          .map((q) => ({ q, u: mine && q[13] === p[13] ? unitPrice(q) : null, s: sim(q) }))
+          .sort((a, b) => b.s - a.s || (a.u ?? 1e9) - (b.u ?? 1e9) || a.q[5] - b.q[5]).slice(0, 14).map((x) => x.q);
       }
     } else if (op === "cat") {
       // קטגוריה: המוצרים הנפוצים ביותר בה

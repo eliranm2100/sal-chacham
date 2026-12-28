@@ -9,7 +9,7 @@ const ils = (n) => (n == null ? "—" : "₪" + n.toLocaleString("he-IL", { mini
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-const EMOJI = [[/חלב|שמנת|יוגורט|לבן|מעדן|גבינ|קוטג|חמאה/, "🥛"], [/לחם|פית|לחמני|חלה|באגט/, "🍞"], [/ביצ/, "🥚"], [/קפה|נס |אספרסו/, "☕"], [/תה /, "🍵"], [/שוקולד|ופל|במבה|ביסלי|חטיף|עוגי|ממתק|סוכרי/, "🍫"], [/שמן/, "🫒"], [/פסטה|ספגטי|אטריות/, "🍝"], [/אורז/, "🍚"], [/עוף|שניצל|בשר|נקניק|קבב|המבורגר/, "🍗"], [/דג|טונה|סלמון/, "🐟"], [/מיץ|משקה|קולה|מים|סודה|בירה|יין/, "🥤"], [/נייר|טואלט|מגבות/, "🧻"], [/סבון|שמפו|מרכך|ניקוי|אקונומיקה|כביסה|כלים/, "🧴"], [/תפוח|בננ|ירק|פרי|עגבני|מלפפון/, "🍎"], [/דגני|קורנפלקס|גרנולה/, "🥣"], [/גלידה|ארטיק/, "🍦"], [/רוטב|קטשופ|מיונז|חומוס|טחינה/, "🥫"]];
+const EMOJI = [[/שוקולד|ופל|במבה|ביסלי|חטיף|עוגי|ממתק|סוכרי|מרשמלו|גומי|מסטיק|ביסקוויט/, "🍫"], [/חלב|שמנת|יוגורט|מעדן|גבינ|קוטג|חמאה/, "🥛"], [/לחם|פית|לחמני|חלה|באגט/, "🍞"], [/ביצ/, "🥚"], [/קפה|נס |אספרסו/, "☕"], [/תה /, "🍵"], [/שוקולד|ופל|במבה|ביסלי|חטיף|עוגי|ממתק|סוכרי/, "🍫"], [/שמן/, "🫒"], [/פסטה|ספגטי|אטריות/, "🍝"], [/אורז/, "🍚"], [/עוף|שניצל|בשר|נקניק|קבב|המבורגר/, "🍗"], [/דג|טונה|סלמון/, "🐟"], [/מיץ|משקה|קולה|מים|סודה|בירה|יין/, "🥤"], [/נייר|טואלט|מגבות/, "🧻"], [/סבון|שמפו|מרכך|ניקוי|אקונומיקה|כביסה|כלים/, "🧴"], [/תפוח|בננ|ירק|פרי|עגבני|מלפפון/, "🍎"], [/דגני|קורנפלקס|גרנולה/, "🥣"], [/גלידה|ארטיק/, "🍦"], [/רוטב|קטשופ|מיונז|חומוס|טחינה/, "🥫"]];
 const emojiFor = (name = "") => (EMOJI.find(([re]) => re.test(name)) || [, "🛍️"])[1];
 // תמונה אמיתית אם יש; אם אין או שנכשלה בטעינה, איור לפי קטגוריה
 const img = (src, cls = "s-img", name = "") => src
@@ -1690,9 +1690,37 @@ async function drawAlternatives(el, id) {
   let list = [];
   try { list = (await ask({ op: "similar", barcode: String(id) })).map(fromRow); } catch {}
   if (!el.isConnected || !list.length) return;
-  const me = state.meta[id];
-  el.innerHTML = `<h2 class="section-title">💡 חלופות זולות יותר <span class="count">· מוצרים דומים במחיר נמוך יותר ל-100 ${me?.unit === 1 ? "מ\"ל" : "גרם"}</span></h2>
-    <div class="alt-row">${list.map((p, i) => productCard(p, i)).join("")}</div>`;
+  const me = state.meta[id] || {};
+  const perU = (price, p) => (p.per && p.unit === me.unit && me.per ? price / p.per : null);
+  const myBest = me.priceMin;
+  // המחיר באזור שבחרתי: הסניף הזול ביותר לכל מוצר דומה (כולל מבצעים)
+  if (state.loc) {
+    const area = await Promise.all(list.slice(0, 10).map((p) => getPrices(p.id).then((d) => {
+      let best = null;
+      for (const s of d.stores) { const u = unitPrice(s); if (!best || u < best.u) best = { u, chain: s.chain, sale: s.sale && u < s.price }; }
+      return best;
+    }).catch(() => null)));
+    list = list.slice(0, 10).map((p, i) => ({ ...p, area: area[i] })).filter((p) => p.area);
+    if (!el.isConnected || !list.length) return;
+  }
+  const priceOf = (p) => (p.area ? p.area.u : p.priceMin);
+  const mineUnit = me.per ? (state.loc ? null : myBest / me.per) : null;
+  list.sort((a, b) => (perU(priceOf(a), a) ?? 1e9) - (perU(priceOf(b), b) ?? 1e9) || priceOf(a) - priceOf(b));
+  const IMG_ALT = (p) => img(p.image, "pc-img", p.name);
+  el.innerHTML = `<h2 class="section-title">💡 מוצרים דומים <span class="count">· ${state.loc ? `המחירים ${esc(inArea("בכל הארץ"))}` : "המחיר הזול בארץ"}</span></h2>
+    <div class="alt-row">${list.slice(0, 8).map((p, i) => {
+      const u = perU(priceOf(p), p), cheaper = u != null && me.per && u < (myBest / me.per) * 0.95;
+      return `<article class="pcard alt-card" data-id="${esc(p.id)}" style="--i:${i}">
+        <div class="pc-top">${IMG_ALT(p)}${p.size ? `<span class="pc-size">${esc(p.size)}</span>` : ""}${cheaper ? `<span class="deal-pct" style="background:var(--brand)">זול יותר</span>` : ""}</div>
+        <h3 class="pc-name">${esc(p.name)}</h3>
+        <div class="pc-sub">${esc(p.manufacturer || "")}</div>
+        <div class="pc-foot"><div class="pc-prices">
+          <div class="pc-from">${p.area ? `${p.area.sale ? "🔥 " : ""}ב<b>${esc(p.area.chain)}</b>` : p.cheapChain ? `הכי זול ב<b>${esc(p.cheapChain)}</b>` : ""}</div>
+          <div class="pc-price">${ils(priceOf(p))}</div>
+          ${u != null ? `<div class="pc-unit">${ils(u)} ${UNIT[p.unit]}</div>` : ""}
+        </div><button class="s-add" data-add title="הוספה לסל" aria-label="הוספה לסל">＋</button></div>
+      </article>`;
+    }).join("")}</div>`;
   el.querySelector(".alt-row").addEventListener("click", (e) => {
     const card = e.target.closest("[data-id]"); if (!card) return;
     const p = list.find((x) => x.id === card.dataset.id);
