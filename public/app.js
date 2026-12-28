@@ -987,7 +987,7 @@ async function viewProduct(id) {
 
 // ---------- basket comparison ----------
 let basketData = null; // {id -> prices}
-const bOpts = { complete: true, online: true, perChain: false, subs: load("subs", true) };
+const bOpts = { complete: false, online: true, perChain: false, subs: load("subs", true) };
 
 async function viewBasket() {
   if (!state.basket.length) {
@@ -1011,6 +1011,7 @@ async function viewBasket() {
     })));
   if (!location.hash.startsWith("#/basket")) return;
   basketData = Object.fromEntries(results.map((r) => [r.id, r]));
+  renderBasketResults.shown = 40;
   if (bOpts.subs && window.SAL_STATIC) {
     const t = $("#bProgTxt"); if (t) t.textContent = "מחפש מוצרים דומים למקרה שמשהו חסר בסניף…";
     await loadSubs();
@@ -1070,8 +1071,22 @@ function computeStores() {
     }
   }
   const n = state.basket.length;
-  let list = [...stores.values()].map((s) => ({ ...s, missing: n - s.have }));
-  list.sort((a, b) => a.missing - b.missing || a.total - b.total);
+  // השוואה הוגנת בין סניפים שחסרים בהם מוצרים שונים: כל מוצר חסר מתומחר לפי המחיר החציוני שלו באזור,
+  // כך שסניף זול שחסרים בו כמה מוצרים לא נדחק לסוף הרשימה רק כי חסר בו משהו
+  const ref = {};
+  for (const item of state.basket) {
+    const ps = (basketData?.[item.id]?.stores || []).filter((s) => bOpts.online || !s.online).map((s) => unitPrice(s, item.qty)).sort((a, b) => a - b);
+    ref[item.id] = ps.length ? ps[Math.floor((ps.length - 1) / 2)] * item.qty : 0;
+  }
+  // (קצת יותר מהחציון: מוצר חסר פירושו לקנות אותו במקום אחר)
+  let list = [...stores.values()].map((s) => {
+    const est = s.total + state.basket.reduce((a, item) => a + (s.lines[item.id] ? 0 : ref[item.id] * 1.1), 0);
+    return { ...s, missing: n - s.have, est };
+  });
+  // סניפים שחסר בהם חלק גדול מהסל (תחנות דלק, פארם) אחרי הסופרים שיש בהם רוב הסל
+  const maxHave = Math.max(0, ...list.map((s) => s.have));
+  for (const s of list) s.few = s.have < maxHave * 0.6;
+  list.sort((a, b) => a.few - b.few || a.est - b.est || a.missing - b.missing);
   if (bOpts.complete && list.some((s) => s.missing === 0)) list = list.filter((s) => s.missing === 0);
   if (bOpts.perChain) { const seen = new Set(); list = list.filter((s) => !seen.has(s.chain) && seen.add(s.chain)); }
   return list;
@@ -1120,6 +1135,20 @@ function renderBasketResults(animate) {
   }
 
   const anim = animate ? "" : "animation:none";
+  // הסניף הכי משתלם של כל רשת (הרשימה כבר ממוינת), כדי שכל הרשתות יופיעו גם כשיש מאות סניפים
+  const seenChain = new Set();
+  const chainBest = list.filter((s) => !seenChain.has(s.chain) && seenChain.add(s.chain));
+  const rowHTML = (s, i, k) => `
+        <div class="row ${i === 0 ? "top" : ""}" data-row="${i}" style="--i:${animate ? Math.min(k, 12) : 0};cursor:pointer;${anim}">
+          <div class="rank">${k < 3 ? medals[k] : k + 1}</div>
+          <div>
+            <div class="r-chain">${esc(s.chain)} ${s.online ? `<span class="badge gray">אונליין</span>` : ""} ${s.missing ? `<span class="badge">❌ חסר ${s.missing}</span>` : `<span class="badge green">${s.subs ? "יש הכל" : "הכל במלאי"}</span>`}${s.subs ? ` <span class="badge gray">🔁 הוחלפו ${s.subs}</span>` : ""}</div>
+            <div class="r-store">${esc(s.store)}${s.km != null ? ` · ${s.km.toFixed(1)} ק"מ` : ""} · ${esc(s.address)}</div>
+            ${navLinks(s)}
+          </div>
+          <div class="r-price"><div class="now">${ils(s.est)}</div>${s.missing ? `<div class="r-store">${ils(s.total)} על ${n - s.missing} מוצרים</div>` : ""}${i > 0 && s.est - best.est > 0.05 ? `<div class="r-store">+${ils(s.est - best.est)}</div>` : ""}</div>
+        </div>`;
+  const rowsShown = renderBasketResults.shown || 40;
   app.innerHTML = `
     <a class="back" href="#/">→ חזרה לחיפוש</a>
     <h1 class="p-title fade-up" style="margin:4px 0 6px">איפה הכי משתלם לקנות את הסל</h1>
@@ -1138,13 +1167,13 @@ function renderBasketResults(animate) {
           <div class="medal">${medals[i]}</div>
           <div class="ch">${esc(s.chain)}</div>
           <div class="st">${esc(s.store)}</div>
-          <div class="tot" data-n="${s.total}">${ils(s.total)}</div>
-          <div class="miss">${s.missing ? `חסרים ${s.missing} מוצרים` : s.subs ? "יש הכל, עם החלפות" : "כל המוצרים במלאי ✓"}${s.subs ? ` · 🔁 הוחלפו ${s.subs}` : ""}</div>
+          <div class="tot" data-n="${s.est}">${ils(s.est)}</div>
+          <div class="miss">${s.missing ? `חסרים ${s.missing} מוצרים (מחושבים לפי המחיר הממוצע באזור)` : s.subs ? "יש הכל, עם החלפות" : "כל המוצרים במלאי ✓"}${s.subs ? ` · 🔁 הוחלפו ${s.subs}` : ""}</div>
         </div>`).join("")}
     </div>
-    ${worst && worst.total - best.total > 0.5 ? `
-      <div class="save-banner" style="${anim}"><div class="big">💸</div><div>בסופר הכי משתלם תחסכו <b>${ils(worst.total - best.total)}</b> לעומת היקר ביותר (${esc(worst.chain)}).
-      ${splitOk && split < best.total - 0.5 ? `<br><span class="muted">ואם תפצלו בין כמה סופרים, הסל יעלה ${ils(split)}.</span>` : ""}</div></div>` : ""}
+    ${worst && worst.est - best.est > 0.5 ? `
+      <div class="save-banner" style="${anim}"><div class="big">💸</div><div>בסופר הכי משתלם תחסכו <b>${ils(worst.est - best.est)}</b> לעומת היקר ביותר (${esc(worst.chain)}).
+      ${splitOk && split < best.est - 0.5 ? `<br><span class="muted">ואם תפצלו בין כמה סופרים, הסל יעלה ${ils(split)}.</span>` : ""}</div></div>` : ""}
     ${(() => {
       // השוואה הוגנת: בכל סניף משווים רק את המוצרים שיש בו, מול מה ששילמתם בקבלה על אותם מוצרים
       let paidMap = null;
@@ -1183,19 +1212,14 @@ function renderBasketResults(animate) {
         <div class="pair-total">סה"כ בשני הסניפים: <b>${ils(pr.total)}</b></div>
       </div>`;
     })()}
+    <h2 class="section-title">כל הרשתות <span class="count">· ${chainBest.length}</span></h2>
+    <p class="muted" style="margin:-6px 0 10px">הסניף הכי משתלם של כל רשת${state.loc ? " באזור" : ""}. לחיצה על רשת מציגה מה יש בה, מה הוחלף ומה חסר.</p>
+    <div class="rows" id="cRows">${chainBest.map((s, k) => rowHTML(s, list.indexOf(s), k)).join("")}</div>
     <h2 class="section-title">כל הסניפים <span class="count">· ${list.length}</span></h2>
     <div class="rows" id="bRows">
-      ${list.slice(0, 40).map((s, i) => `
-        <div class="row ${i === 0 ? "top" : ""}" data-row="${i}" style="--i:${animate ? i : 0};cursor:pointer;${anim}">
-          <div class="rank">${i < 3 ? medals[i] : i + 1}</div>
-          <div>
-            <div class="r-chain">${esc(s.chain)} ${s.online ? `<span class="badge gray">אונליין</span>` : ""} ${s.missing ? `<span class="badge">❌ חסר ${s.missing}</span>` : `<span class="badge green">${s.subs ? "יש הכל" : "הכל במלאי"}</span>`}${s.subs ? ` <span class="badge gray">🔁 הוחלפו ${s.subs}</span>` : ""}</div>
-            <div class="r-store">${esc(s.store)} · ${esc(s.address)}</div>
-            ${navLinks(s)}
-          </div>
-          <div class="r-price"><div class="now">${ils(s.total)}</div>${i > 0 && !s.missing && !best.missing ? `<div class="r-store">+${ils(s.total - best.total)}</div>` : ""}</div>
-        </div>`).join("")}
-    </div>` : `<div class="card empty" style="margin-top:20px"><div class="big">🤷</div><h3>לא נמצאו סניפים שמוכרים את המוצרים האלה</h3><p>נסו לבטל את הסינון או לבחור אזור רחב יותר.</p></div>`}`;
+      ${list.slice(0, rowsShown).map((s, i) => rowHTML(s, i, i)).join("")}
+    </div>
+    ${list.length > rowsShown ? `<button class="ghost-btn" id="bMore" style="display:block;margin:14px auto">הצגת עוד סניפים (${list.length - rowsShown} נוספים)</button>` : ""}` :`<div class="card empty" style="margin-top:20px"><div class="big">🤷</div><h3>לא נמצאו סניפים שמוכרים את המוצרים האלה</h3><p>נסו לבטל את הסינון או לבחור אזור רחב יותר.</p></div>`}`;
 
   if (animate) app.querySelectorAll(".pod [data-n]").forEach((el) => countUp(el, +el.dataset.n, 1200));
   $("#editBasket").addEventListener("click", () => openDrawer(true));
@@ -1210,11 +1234,11 @@ function renderBasketResults(animate) {
     }
     renderBasketResults(false);
   });
-  const toggleBreak = (i) => {
-    const row = app.querySelector(`[data-row="${i}"]`); if (!row) return;
+  const toggleBreak = (row) => {
+    if (!row) return;
     const ex = row.querySelector(".store-break");
     if (ex) return ex.remove();
-    const s = list[i];
+    const i = +row.dataset.row, s = list[i];
     row.insertAdjacentHTML("beforeend", `<div class="store-break">${state.basket.map((b) => {
       const l = s.lines[b.id];
       if (l?.sub) return `<div class="sb-line subbed"><span>🔁 <b>${esc(l.sub.name)}</b> ×${b.qty} ${l.sale ? "🔥" : ""}<small>במקום: ${esc(b.name)} (לא נמכר בסניף)</small></span><b>${ils(l.total)}</b></div>`;
@@ -1223,17 +1247,20 @@ function renderBasketResults(animate) {
     }).join("")}
       <div class="sb-actions"><button class="btn shop-here" data-shop="${i}">🛒 קנייה בסניף הזה</button><button class="ghost-btn shop-here" data-wa="${i}">📤 וואטסאפ</button></div></div>`);
   };
-  $("#bRows")?.addEventListener("click", (e) => {
+  const onRows = (e) => {
     const sh = e.target.closest("[data-shop]"), wa = e.target.closest("[data-wa]");
     if (sh) { const full = list.filter((x) => !x.missing); shopStore = { ...list[+sh.dataset.shop], avg: full.length ? full.reduce((a, x) => a + x.total, 0) / full.length : null }; location.hash = "#/shop"; return; }
     if (wa) return waShare(list[+wa.dataset.wa]);
-    if (e.target.closest(".nav-links, .shop-here")) return;
-    const r = e.target.closest("[data-row]"); if (r) toggleBreak(+r.dataset.row);
-  });
+    if (e.target.closest(".nav-links, .shop-here, .store-break")) return;
+    toggleBreak(e.target.closest("[data-row]"));
+  };
+  $("#bRows")?.addEventListener("click", onRows);
+  $("#cRows")?.addEventListener("click", onRows);
+  $("#bMore")?.addEventListener("click", () => { const y = scrollY; renderBasketResults.shown = rowsShown + 40; renderBasketResults(false); scrollTo(0, y); });
   app.querySelectorAll("[data-jump]").forEach((p) => p.addEventListener("click", () => {
-    const i = +p.dataset.jump, row = app.querySelector(`[data-row="${i}"]`);
+    const row = app.querySelector(`#bRows [data-row="${p.dataset.jump}"]`);
     row?.scrollIntoView({ behavior: "smooth", block: "center" });
-    if (row && !row.querySelector(".store-break")) toggleBreak(i);
+    if (row && !row.querySelector(".store-break")) toggleBreak(row);
   }));
 }
 
