@@ -814,7 +814,7 @@ html.a11y-font body, html.a11y-font button, html.a11y-font input { font-family: 
   border: 1px solid var(--line); box-shadow: var(--shadow-lg); animation: menuIn .22s var(--ease);
 }
 @keyframes menuIn { from { opacity: 0; transform: translateY(-8px); } }
-.menu[hidden], .menu-scrim[hidden] { display: none; }
+.menu[hidden], .menu a[hidden], .menu-scrim[hidden] { display: none; }
 .menu a { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 12px; color: var(--text); text-decoration: none; font-weight: 500; }
 .menu a:hover, .menu a:focus-visible { background: var(--surface-2); }
 .menu a span { width: 24px; text-align: center; flex: none; }

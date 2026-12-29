@@ -2252,6 +2252,7 @@ function route() {
 window.addEventListener("hashchange", route);
 api("status").then((st) => {
   if (!st.lastUpdate) { $(".foot").innerHTML = "⏳ טוען מחירים מהרשתות בפעם הראשונה… זה לוקח כמה דקות."; return; }
+  $("#menuWeek").hidden = !st.week;
   const d = new Date(st.lastUpdate);
   const t = (iso) => iso ? new Date(iso).toLocaleString("he-IL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
   $(".foot").innerHTML = `

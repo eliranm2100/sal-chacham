@@ -93,12 +93,12 @@ jobs:
       - name: קוד עדכני
         run: git fetch --depth=1 origin main && git reset --hard origin/main
 
-      # הדוחות החודשיים ותאריך ההודעה האחרונה בטלגרם נשמרים בשחרור site-state.
+      # הדוחות החודשיים, המשחק של היום ותאריך ההודעה האחרונה בטלגרם נשמרים בשחרור site-state.
       # מעלים חזרה רק אם ההורדה הצליחה, כדי שתקלה רגעית לא תמחק את הדוחות של החודשים הקודמים
       - name: הורדת מצב האתר
         run: |
           rm -f data/.state-ok
-          gh release download site-state -p reports.json -p telegram-last.txt -D data --clobber -R ${{ github.repository }} && touch data/.state-ok || echo "לא הורד"
+          gh release download site-state -p reports.json -p telegram-last.txt -p game.json -D data --clobber -R ${{ github.repository }} && touch data/.state-ok || echo "לא הורד"
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -115,7 +115,7 @@ jobs:
       - name: שמירת מצב האתר
         continue-on-error: true
         run: |
-          if [ -f data/.state-ok ]; then gh release upload site-state data/reports.json data/telegram-last.txt --clobber -R ${{ github.repository }}; fi
+          if [ -f data/.state-ok ]; then gh release upload site-state data/reports.json data/telegram-last.txt $(ls data/game.json 2>/dev/null) --clobber -R ${{ github.repository }}; fi
         env:
           GH_TOKEN: ${{ github.token }}
 

@@ -37,7 +37,7 @@ jobs:
 
       # הדוחות החודשיים הקודמים (נשמרים בידי update.yml)
       - name: הורדת מצב האתר
-        run: gh release download site-state -p reports.json -D data --clobber -R ${{ github.repository }} || true
+        run: gh release download site-state -p reports.json -p game.json -D data --clobber -R ${{ github.repository }} || true
         env:
           GH_TOKEN: ${{ github.token }}
 

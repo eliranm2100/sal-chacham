@@ -17,6 +17,7 @@ import { loadGeo } from "./lib/geo.mjs";
 import { loadStoreGeo } from "./lib/store-geo.mjs";
 import { loadChainImages } from "./lib/chain-images.mjs";
 import { createSeo } from "./lib/seo-pages.mjs";
+import { weekMoves } from "./lib/history.mjs";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const OUT = join(HERE, "dist");
@@ -235,6 +236,7 @@ put("products.json", pack(products.filter((p) => p[3] >= POPULAR)));
 put("products-rest.json", pack(products.filter((p) => p[3] < POPULAR)));
 put("buckets.json", buckets.map(String));
 
+const week = weekMoves(db); // מה התייקר השבוע; null עד שיש שני ימים להשוות
 // deals.json: { p: {ברקוד: [שם, תמונה, גודל, סניפים]}, c: {עיר: [[ברקוד, sid, מחיר רגיל, מחיר מבצע, כמות, מועדון, עד, תנאי, סניפים (רק ב"*")], ...]} }
 // העיר "*" = כל הארץ, "" = סניפים בלי מיקום ידוע
 {
@@ -262,14 +264,14 @@ put("buckets.json", buckets.map(String));
   try { reports = JSON.parse(readFileSync(REPORTS, "utf8")); } catch {}
   const s = seo.write(OUT, {
     updated: db.prepare("SELECT v FROM meta WHERE k = 'last_ingest'").get()?.v || null,
-    deals: c, dealProducts: p, reports,
+    deals: c, dealProducts: p, reports, week, version: V, gameFile: join(HERE, "data", "game.json"),
     histMin: (bc) => { const r = histQ?.get(Number(bc), today - 35, today - 28); return r?.min ? r.min / 100 : null; },
     // המחיר הממוצע בארץ עכשיו ולפני כ-30 יום
     hist: (bc) => { const n = lastQ?.get(Number(bc), today - 3), o = oldQ?.get(Number(bc), today - 35, today - 28); return n?.avg && o?.avg ? { now: n.avg / 100, old: o.avg / 100 } : null; },
   });
   writeFileSync(REPORTS, JSON.stringify(s.reports));
   put("reports.json", s.reports);
-  console.log(`דפים למנועי חיפוש: ${s.products.toLocaleString()} מוצרים, ${s.cities} ערים, ${s.chains} רשתות במדד, ${s.guides} מדריכים`);
+  console.log(`דפים למנועי חיפוש: ${s.products.toLocaleString()} מוצרים, ${s.cities} ערים, ${s.chains} רשתות במדד, ${s.guides} מדריכים, ${s.recipes} מתכונים`);
 }
 
 // ---------- היסטוריית מחירים: data/h/<n>.json באותה חלוקה כמו קבצי המחירים ----------
@@ -294,6 +296,7 @@ put("meta.json", {
   lastUpdate: db.prepare("SELECT v FROM meta WHERE k = 'last_ingest'").get()?.v || null,
   chains: chainList,
   histFrom,
+  week: !!week,
   build: V,
   products: products.length,
   prices: nPrices,
