@@ -192,6 +192,17 @@ const applyA11y = () => {
   document.querySelector("meta[name=theme-color]")?.setAttribute("content", a11y.dark ? "#0b110e" : "#ffffff");
 };
 applyA11y();
+// ---------- תפריט ----------
+function setupMenu() {
+  const btn = $("#menuBtn"), menu = $("#menu"), scrim = $("#menuScrim");
+  if (!btn || !menu) return;
+  const set = (open) => { menu.hidden = scrim.hidden = !open; btn.setAttribute("aria-expanded", open); if (open) menu.querySelector("a")?.focus(); };
+  btn.addEventListener("click", () => set(menu.hidden));
+  scrim.addEventListener("click", () => set(false));
+  menu.addEventListener("click", (e) => { if (e.target.closest("a")) set(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !menu.hidden) { set(false); btn.focus(); } });
+}
+setupMenu();
 function setupA11y() {
   const btn = $("#a11yBtn"), panel = $("#a11yPanel");
   const draw = () => {

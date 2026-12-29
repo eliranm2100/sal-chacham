@@ -35,6 +35,12 @@ jobs:
           key: sal-db-deploy-${{ github.run_id }}
           restore-keys: sal-db-
 
+      # הדוחות החודשיים הקודמים (נשמרים בידי update.yml)
+      - name: הורדת מצב האתר
+        run: gh release download site-state -p reports.json -D data --clobber -R ${{ github.repository }} || true
+        env:
+          GH_TOKEN: ${{ github.token }}
+
       - name: בניית האתר
         run: node --no-warnings build-static.mjs
 

@@ -239,11 +239,24 @@ put("buckets.json", buckets.map(String));
   let histQ = null;
   try { histQ = db.prepare("SELECT min FROM history WHERE barcode = ? AND day BETWEEN ? AND ? ORDER BY day DESC LIMIT 1"); } catch {}
   const today = Math.floor((Date.now() - Date.UTC(2026, 0, 1)) / 864e5);
+  let lastQ = null, oldQ = null;
+  try {
+    lastQ = db.prepare("SELECT avg FROM history WHERE barcode = ? AND day >= ? ORDER BY day DESC LIMIT 1");
+    oldQ = db.prepare("SELECT avg FROM history WHERE barcode = ? AND day BETWEEN ? AND ? ORDER BY day DESC LIMIT 1");
+  } catch {}
+  // הדוחות החודשיים הקודמים (data/reports.json, נשמר בין ריצות בשחרור site-state ב-GitHub)
+  const REPORTS = join(HERE, "data", "reports.json");
+  let reports = {};
+  try { reports = JSON.parse(readFileSync(REPORTS, "utf8")); } catch {}
   const s = seo.write(OUT, {
     updated: db.prepare("SELECT v FROM meta WHERE k = 'last_ingest'").get()?.v || null,
-    deals: c, dealProducts: p,
+    deals: c, dealProducts: p, reports,
     histMin: (bc) => { const r = histQ?.get(Number(bc), today - 35, today - 28); return r?.min ? r.min / 100 : null; },
+    // המחיר הממוצע בארץ עכשיו ולפני כ-30 יום
+    hist: (bc) => { const n = lastQ?.get(Number(bc), today - 3), o = oldQ?.get(Number(bc), today - 35, today - 28); return n?.avg && o?.avg ? { now: n.avg / 100, old: o.avg / 100 } : null; },
   });
+  writeFileSync(REPORTS, JSON.stringify(s.reports));
+  put("reports.json", s.reports);
   console.log(`דפים למנועי חיפוש: ${s.products.toLocaleString()} מוצרים, ${s.cities} ערים, ${s.chains} רשתות במדד`);
 }
 
