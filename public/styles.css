@@ -823,3 +823,8 @@ html.a11y-font body, html.a11y-font button, html.a11y-font input { font-family: 
 .menu-small a { padding: 6px 8px; font-size: 14px; color: var(--muted); }
 .menu-scrim { position: fixed; inset: 0; z-index: 39; background: rgba(0, 0, 0, .25); }
 @media (max-width: 720px) { .menu { top: 64px; inset-inline: 12px; width: auto; max-height: calc(100vh - 150px); } }
+
+/* שיתוף מבצע וסל משותף */
+.deal-btns { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.family { padding: 18px; }
+.family h2 { margin: 0 0 6px; }

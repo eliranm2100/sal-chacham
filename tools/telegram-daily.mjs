@@ -28,18 +28,24 @@ const storeOf = new Map(st.stores.map((s) => [s[0], s]));
 const esc = (s) => String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
 const nis = (n) => `${(+n).toFixed(2)} ₪`;
 
-// מבצעים פתוחים לכולם (בלי מועדון ובלי תנאי), מגוונים: עד 2 לכל רשת ולא אותו מוצר בכמה טעמים
-const picked = [], perChain = new Map(), seen = new Set();
+// מבצעים פתוחים לכולם (בלי מועדון ובלי תנאי) שתקפים בהרבה סניפים, מגוונים: עד 2 לכל רשת ולא אותו מוצר בכמה טעמים
+const MIN_STORES = 20;
+const picked = [], perChain = new Map(), seen = new Set(), shown = [];
+const wordsOf = (name) => new Set(name.replace(/[^א-תa-zA-Z ]/g, " ").split(/\s+/).filter((w) => w.length > 2 && !/^(גרם|ליטר|יחידות|מארז)$/.test(w)));
 for (const d of deals.c["*"] || []) {
-  const [bc, sid, price, sale, qty, club, until, cond] = d;
-  if (club || cond) continue;
+  const [bc, sid, price, sale, qty, club, until, cond, n = 1] = d;
+  if (club || cond || n < MIN_STORES) continue;
   const p = deals.p[bc], s = storeOf.get(sid);
   if (!p || !s) continue;
   const chain = st.chains[s[1]], key = p[0].split(" ").slice(0, 2).join(" ");
   if (seen.has(key) || (perChain.get(chain) || 0) >= 2) continue;
+  // כמעט אותו מוצר (אותו מחיר ומילה משותפת, למשל כמה ריחות של דאודורנט) מופיע פעם אחת
+  const ws = wordsOf(p[0]);
+  if (shown.some((x) => x.sale === sale && [...ws].some((w) => x.ws.has(w)))) continue;
+  shown.push({ sale, ws });
   seen.add(key); perChain.set(chain, (perChain.get(chain) || 0) + 1);
   const url = existsSync(join(HERE, "dist", "prices", "p", `${bc}.html`)) ? `${SITE}prices/p/${bc}.html` : `${SITE}#/p/${bc}`;
-  picked.push(`• <a href="${url}">${esc(p[0])}</a>\n   <b>${nis(sale)}</b> במקום ${nis(price)} (−${Math.round((1 - sale / price) * 100)}%)${qty > 1 ? ` בקניית ${qty}` : ""} · ${esc(chain)}${s[4] ? `, ${esc(s[4])}` : ""}${until ? ` · עד ${until}` : ""}`);
+  picked.push(`• <a href="${url}">${esc(p[0])}</a>\n   <b>${nis(sale)}</b> במקום ${nis(price)} (−${Math.round((1 - sale / price) * 100)}%)${qty > 1 ? ` בקניית ${qty}` : ""} · ${esc(chain)}, ב-${n} סניפים${until ? ` · עד ${until}` : ""}`);
   if (picked.length >= 10) break;
 }
 if (!picked.length) { console.log("אין מבצעים להיום"); process.exit(0); }

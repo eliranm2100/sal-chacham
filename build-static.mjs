@@ -137,6 +137,7 @@ const addDeal = (city, score, deal) => {
 };
 function collectDeals(barcode, info, rows, saleOf) {
   if (rows.length < 5) return;
+  const same = new Map(); // מבצע זהה ברשת → [מחיר רגיל, ציון, המבצע] בכל סניף שבו הוא תקף
   const best = new Map(); // עיר → המבצע הכי טוב למוצר הזה בעיר
   for (const r of rows) {
     const sale = saleOf.get(r.sid);
@@ -148,7 +149,15 @@ function collectDeals(barcode, info, rows, saleOf) {
     const score = pct * Math.log2(2 + rows.length) * (sale.club ? 0.85 : 1) * (cond ? 0.45 : 1);
     const until = sale.until ? sale.until.slice(8, 10) + "/" + sale.until.slice(5, 7) : "";
     const deal = [String(barcode), r.sid, r.price, sale.price, sale.minQty || 1, sale.club ? 1 : 0, until, cond];
-    for (const k of [city, "*"]) if (!best.has(k) || best.get(k)[0] < score) best.set(k, [score, deal]);
+    if (!best.has(city) || best.get(city)[0] < score) best.set(city, [score, deal]);
+    const key = [chainOf.get(r.sid), sale.price, sale.minQty || 1, sale.club ? 1 : 0, cond].join("|");
+    (same.get(key) || same.set(key, []).get(key)).push([r.price, score, deal]);
+  }
+  // כל הארץ: עדיפות למבצע שתקף בהרבה סניפים. מוצג המחיר הרגיל האמצעי ביניהם, ומספר הסניפים נוסף בסוף
+  for (const l of same.values()) {
+    l.sort((a, b) => a[0] - b[0]);
+    const [, score, deal] = l[l.length >> 1], total = score * Math.min(1, Math.log2(1 + l.length) / 5);
+    if (!best.has("*") || best.get("*")[0] < total) best.set("*", [total, [...deal, l.length]]);
   }
   if (!best.size) return;
   dealProducts[barcode] = info;
@@ -205,7 +214,7 @@ const finish = () => {
   const cat = categoryOf(name);
   products.push([String(cur), name, p.manufacturer, rows.length, seen.size, min, max, aliasesOf(cur, name, p.name), imgOf(cur), cheap, mask, size, per ? +per.toFixed(3) : 0, unit, cat]);
   products[products.length - 1].push(emit(cur, rows, otherNames(name, [p.name, ...alts]), [name, imgOf(cur), size, rows.length]) || 0);
-  seo.add(cur, { name, maker: /^[\s\-.,_*?]*$|^(לא ידוע|כללי|unknown)$/i.test(p.manufacturer || "") ? "" : p.manufacturer, size, img: imgOf(cur), cat }, rows, lastSaleOf);
+  seo.add(cur, { name, maker: /^[\s\-.,_*?]*$|^(לא ידוע|כללי|unknown)$/i.test(p.manufacturer || "") ? "" : p.manufacturer, size, img: imgOf(cur), cat, per, unit }, rows, lastSaleOf);
 };
 for (const r of db.prepare("SELECT barcode, sid, price FROM prices ORDER BY barcode").iterate()) {
   if (r.barcode !== cur) { finish(); cur = r.barcode; rows = []; }
@@ -214,16 +223,19 @@ for (const r of db.prepare("SELECT barcode, sid, price FROM prices ORDER BY barc
 finish();
 flush();
 
-// אינדקס החיפוש: שמות יצרנים במילון, ומוצרים נפוצים (6+ סניפים) בקובץ נפרד שנטען ראשון
+// אינדקס החיפוש: שמות יצרנים במילון, ומוצרים נפוצים (100+ סניפים) בקובץ קטן שנטען ראשון. השאר נטענים ברקע או כשצריך אותם
 products.sort((a, b) => b[4] - a[4] || b[3] - a[3]);
-const makers = [...new Set(products.map((p) => p[2]))];
-const makerIdx = new Map(makers.map((m, i) => [m, i]));
-const pack = (list) => ({ m: makers, c: chainList.map((c) => c.name), p: list.map((p) => [p[0], p[1], makerIdx.get(p[2]), ...p.slice(3)]) });
-put("products.json", pack(products.filter((p) => p[3] >= 6)));
-put("products-rest.json", pack(products.filter((p) => p[3] < 6)));
+const POPULAR = 100;
+const pack = (list) => {
+  const makers = [...new Set(list.map((p) => p[2]))];
+  const makerIdx = new Map(makers.map((m, i) => [m, i]));
+  return { m: makers, c: chainList.map((c) => c.name), p: list.map((p) => [p[0], p[1], makerIdx.get(p[2]), ...p.slice(3)]) };
+};
+put("products.json", pack(products.filter((p) => p[3] >= POPULAR)));
+put("products-rest.json", pack(products.filter((p) => p[3] < POPULAR)));
 put("buckets.json", buckets.map(String));
 
-// deals.json: { p: {ברקוד: [שם, תמונה, גודל, סניפים]}, c: {עיר: [[ברקוד, sid, מחיר רגיל, מחיר מבצע, כמות, מועדון, עד], ...]} }
+// deals.json: { p: {ברקוד: [שם, תמונה, גודל, סניפים]}, c: {עיר: [[ברקוד, sid, מחיר רגיל, מחיר מבצע, כמות, מועדון, עד, תנאי, סניפים (רק ב"*")], ...]} }
 // העיר "*" = כל הארץ, "" = סניפים בלי מיקום ידוע
 {
   const c = {}, used = new Set();
@@ -257,7 +269,7 @@ put("buckets.json", buckets.map(String));
   });
   writeFileSync(REPORTS, JSON.stringify(s.reports));
   put("reports.json", s.reports);
-  console.log(`דפים למנועי חיפוש: ${s.products.toLocaleString()} מוצרים, ${s.cities} ערים, ${s.chains} רשתות במדד`);
+  console.log(`דפים למנועי חיפוש: ${s.products.toLocaleString()} מוצרים, ${s.cities} ערים, ${s.chains} רשתות במדד, ${s.guides} מדריכים`);
 }
 
 // ---------- היסטוריית מחירים: data/h/<n>.json באותה חלוקה כמו קבצי המחירים ----------

@@ -1,0 +1,23 @@
+{
+  "rules": {
+    "lists": {
+      "$id": {
+        ".read": "$id.length == 22",
+        ".write": "$id.length == 22",
+        "items": {
+          "$k": {
+            ".validate": "newData.hasChildren(['n', 'q']) && $k.length <= 31",
+            "n": { ".validate": "newData.isString() && newData.val().length <= 150" },
+            "q": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 999" },
+            "i": { ".validate": "newData.isString() && newData.val().length <= 300" },
+            "m": { ".validate": "newData.isString() && newData.val().length <= 80" },
+            "k": { ".validate": "newData.val() == 1" },
+            "d": { ".validate": "newData.val() == 1" },
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

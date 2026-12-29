@@ -23,33 +23,34 @@ const mainJ = getJSON("products.json");
 const mainList = mainJ.then(unpack);
 const mainIdx = mainList.then((l) => buildIndex(l, textOf, aliasOf));
 let fullReady = null;
-const fullList = Promise.all([mainList, getJSON("products-rest.json").then(unpack)]).then(([a, b]) => a.concat(b));
+// הקובץ השני גדול, ולכן נטען רק כשצריך אותו (חיפוש, מוצר נדיר) או כשהדף כבר נרגע (op: "warm").
+// אם הטעינה נכשלה, הניסיון הבא מתחיל מחדש
+const once = (f) => { let p = null; return () => (p ||= f().catch((e) => { p = null; throw e; })); };
+const restJ = once(() => getJSON("products-rest.json"));
+const fullList = once(() => Promise.all([mainList, restJ().then(unpack)]).then(([a, b]) => a.concat(b)));
 // האינדקס המלא (כבד) נבנה רק כשמחפשים, כדי שהשוואת סל, ברקודים ומוצרים דומים לא יחכו לו
-let fullIdxP = null;
-const fullIdx = () => (fullIdxP ||= mainIdx.then(() => fullList).then((l) => buildIndex(l, textOf, aliasOf)).then((ix) => (fullReady = ix)));
+const fullIdx = once(() => mainIdx.then(fullList).then((l) => buildIndex(l, textOf, aliasOf)).then((ix) => (fullReady = ix)));
 const pop = (p) => p[4] * 10000 + p[3];
 // חיפוש לפי ברקוד: קודם ברשימה הראשית (נטענת מהר), ואז בכל המוצרים
 const mainMap = mainList.then((l) => new Map(l.map((p) => [p[0], p])));
-const fullMap = fullList.then((l) => new Map(l.map((p) => [p[0], p])));
+const fullMap = once(() => fullList().then((l) => new Map(l.map((p) => [p[0], p]))));
 // מילה → כל המוצרים שהשם שלהם מכיל אותה (למוצרים דומים): נבנה פעם אחת, ואז כל שאילתה מיידית
 // (במקום חיפוש חכם מלא לכל מוצר בסל, שבסל של 50 מוצרים לקח יותר מדקה)
 // שמות כל היצרנים והמותגים (מתוך קובץ המוצרים), לזיהוי מותג בתחילת שם המוצר
-const brandsP = mainJ.catch(() => ({ m: [] }));
-let brandSetP = null;
+const brandNames = () => Promise.all([mainJ, restJ()]).then(([a, b]) => [...a.m, ...b.m]);
 // מילים כלליות שרשומות לפעמים כשם יצרן, אבל הן סוג המוצר עצמו
 const GENERIC = new Set(["שמן", "חלב", "מים", "יין", "לחם", "גבינה", "עוף", "בשר", "דגים", "קפה", "תה", "סוכר", "קמח", "אורז", "פסטה", "ירקות", "פירות", "ביצים", "מלח", "דבש", "טחינה", "חומוס"]);
-const brandSet = () => (brandSetP ||= brandsP.then((j) => new Set((j.m || []).map((m) => String(m).replace(/בע.?.?מ|[|"'()]/g, " ").replace(/\s+/g, " ").trim()).filter((m) => m.length > 1 && !GENERIC.has(m)))));
-let wordIdxP = null;
-const wordIdx = () => (wordIdxP ||= fullList.then((l) => {
+const brandSet = once(() => brandNames().then((l) => new Set(l.map((m) => String(m).replace(/בע.?.?מ|[|"'()]/g, " ").replace(/\s+/g, " ").trim()).filter((m) => m.length > 1 && !GENERIC.has(m)))));
+const wordIdx = once(() => fullList().then((l) => {
   const m = new Map();
   for (const p of l) for (const w of new Set(p[1].split(" "))) if (w.length > 1 && !/\d/.test(w)) { const a = m.get(w); if (a) a.push(p); else m.set(w, [p]); }
   return m;
 }));
-const byBarcode = async (bc) => (await mainMap).get(bc) || (await fullMap).get(bc) || null;
+const byBarcode = async (bc) => (await mainMap).get(bc) || (await fullMap()).get(bc) || null;
 // מחיר ליחידת מידה (ל-100 גרם/מ"ל), רק לאותו סוג יחידה
 const unitPrice = (p) => (p[12] > 0 && p[13] < 2 ? p[5] / p[12] : null);
 
-self.onmessage = async ({ data: { id, op, term, barcode, barcodes, cat, wide, limit = 200 } }) => {
+self.onmessage = async ({ data: { id, op, term, barcode, barcodes, cat, wide, all, limit = 200 } }) => {
   try {
     let result;
     if (op === "many") {
@@ -87,14 +88,19 @@ self.onmessage = async ({ data: { id, op, term, barcode, barcodes, cat, wide, li
       }
     } else if (op === "cat") {
       // קטגוריה: המוצרים הנפוצים ביותר בה
-      result = (await fullList).filter((p) => p[14] === cat).sort((a, b) => pop(b) - pop(a)).slice(0, limit);
+      result = (await fullList()).filter((p) => p[14] === cat).sort((a, b) => pop(b) - pop(a)).slice(0, limit);
+    } else if (op === "warm") {
+      // הכנה ברקע: קודם רק המוצרים הנפוצים, ועם all גם כל השאר
+      await mainIdx;
+      if (all) await fullIdx();
+      result = true;
     } else if (op === "lookup") {
       result = await byBarcode(barcode);
     } else if (/^\d{5,14}$/.test(term)) {
       const bc = term.replace(/^0+/, "");
-      result = (await fullList).filter((p) => p[0] === bc);
+      result = (await fullList()).filter((p) => p[0] === bc);
     } else {
-      fullIdx();
+      fullIdx().catch(() => {});
       result = search(fullReady || (await mainIdx), term, pop, limit);
       if (result.length < 20 && !fullReady) result = search(await fullIdx(), term, pop);
     }

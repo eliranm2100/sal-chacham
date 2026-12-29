@@ -1,5 +1,7 @@
 import { toITM, fromITM } from "./itm.js";
-import { TERMS, PRIVACY, ACCESS } from "./legal.js";
+import { TERMS, PRIVACY, FAMILY_PRIVACY, ACCESS } from "./legal.js";
+import { createFamily, familyOn } from "./family.js";
+import { shareDeal } from "./share-image.js";
 
 // ---------- helpers ----------
 const $ = (s, el = document) => el.querySelector(s);
@@ -8,7 +10,8 @@ const esc = (s = "") => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<
 const ils = (n) => (n == null ? "—" : "₪" + n.toLocaleString("he-IL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+let family = null; // הרשימה המשותפת (אם פעילה): כל שינוי בסל נשלח גם אליה
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} if (family && (k === "basket" || k === "shopDone")) family.touch(); };
 const EMOJI = [[/שוקולד|ופל|במבה|ביסלי|חטיף|עוגי|ממתק|סוכרי|מרשמלו|גומי|מסטיק|ביסקוויט/, "🍫"], [/חלב|שמנת|יוגורט|מעדן|גבינ|קוטג|חמאה/, "🥛"], [/לחם|פית|לחמני|חלה|באגט/, "🍞"], [/ביצ/, "🥚"], [/קפה|נס |אספרסו/, "☕"], [/תה /, "🍵"], [/שוקולד|ופל|במבה|ביסלי|חטיף|עוגי|ממתק|סוכרי/, "🍫"], [/שמן/, "🫒"], [/פסטה|ספגטי|אטריות/, "🍝"], [/אורז/, "🍚"], [/עוף|שניצל|בשר|נקניק|קבב|המבורגר/, "🍗"], [/דג|טונה|סלמון/, "🐟"], [/מיץ|משקה|קולה|מים|סודה|בירה|יין/, "🥤"], [/נייר|טואלט|מגבות/, "🧻"], [/סבון|שמפו|מרכך|ניקוי|אקונומיקה|כביסה|כלים/, "🧴"], [/תפוח|בננ|ירק|פרי|עגבני|מלפפון/, "🍎"], [/דגני|קורנפלקס|גרנולה/, "🥣"], [/גלידה|ארטיק/, "🍦"], [/רוטב|קטשופ|מיונז|חומוס|טחינה/, "🥫"]];
 const emojiFor = (name = "") => (EMOJI.find(([re]) => re.test(name)) || [, "🛍️"])[1];
 // תמונה אמיתית אם יש; אם אין או שנכשלה בטעינה, איור לפי קטגוריה
@@ -587,7 +590,8 @@ function renderDrawer() {
       <a class="ghost-btn" href="#/receipt" id="goReceipt">🧾 סריקת קבלה</a>
       <button class="ghost-btn" id="waBasket">📤 וואטסאפ</button>
       <button class="ghost-btn" id="shareBasket">🔗 שיתוף</button>
-      <button class="ghost-btn" id="clearBtn">ריקון הסל</button>
+      ${familyOn ? `<a class="ghost-btn" href="#/family" id="goFamily" style="grid-column:1/-1">👨‍👩‍👧 ${family?.id ? "הסל משותף" : "סל משותף למשפחה"}</a>` : ""}
+      <button class="ghost-btn" id="clearBtn">ריקון הסל${family?.id ? " (לכולם)" : ""}</button>
     </div>`;
 }
 
@@ -604,7 +608,7 @@ function setupDrawer() {
       if (b.dataset.act === "dec") it.kg ? (it.qty > 0.15 ? setQty(id, it.qty - 0.1) : removeItem(id, row)) : it.qty > 1 ? setQty(id, it.qty - 1) : removeItem(id, row);
       if (b.dataset.act === "del") removeItem(id, row);
     }
-    if (e.target.closest("#goShop, #goLists, #goReceipt")) openDrawer(false);
+    if (e.target.closest("#goShop, #goLists, #goReceipt, #goFamily")) openDrawer(false);
     if (e.target.closest("#voiceBtn")) { openDrawer(false); voiceAdd(); }
     if (e.target.closest("#waBasket")) waShare(null);
     if (e.target.closest("#shareBasket")) share("הסל שלי", `רשימת קניות (${state.basket.length} מוצרים) · איפה הכי זול`, basketLink());
@@ -1402,12 +1406,12 @@ async function viewDeals() {
   } else lists = [data.c["*"] || []];
   const center = state.loc ? (state.loc.x != null ? { x: state.loc.x, y: state.loc.y } : all.find((c) => c.city === state.loc.city)) : null;
   const best = new Map();
-  for (const l of lists) for (const [bc, sid, reg, sale, minQty, club, until, cond] of l) {
+  for (const l of lists) for (const [bc, sid, reg, sale, minQty, club, until, cond, n] of l) {
     const s = st.byId.get(sid); if (!s) continue;
     const pct = 1 - sale / reg;
     const km = center && s[6] != null ? Math.hypot(s[6] - center.x, s[7] - center.y) : near?.get(s[4]);
     if (state.loc?.radius && s[6] != null && km > state.loc.radius) continue;
-    const d = { bc, sid, reg, sale, minQty, club, until, cond, pct, km, chain: st.chains[s[1]], store: s[2], city: s[4], x: s[6], y: s[7], address: [s[3], s[4]].filter(Boolean).join(", "), info: data.p[bc] || ["", "", "", 0] };
+    const d = { bc, sid, reg, sale, minQty, club, until, cond, n: state.loc ? 0 : n, pct, km, chain: st.chains[s[1]], store: s[2], city: s[4], x: s[6], y: s[7], address: [s[3], s[4]].filter(Boolean).join(", "), info: data.p[bc] || ["", "", "", 0] };
     if (club && state.clubs != null && !state.clubs.includes(d.chain)) continue;
     if (!best.has(bc) || best.get(bc).pct < pct) best.set(bc, d);
   }
@@ -1427,14 +1431,14 @@ async function viewDeals() {
         <div class="pc-top">${img(dealImg(d), "pc-img", d.info[0])}<span class="deal-pct">-${Math.round(d.pct * 100)}%</span>${d.info[2] ? `<span class="pc-size">${esc(d.info[2])}</span>` : ""}</div>
         <h3 class="pc-name">${esc(d.info[0])}</h3>
         <div class="pc-chains">${chainTag(d.chain, "sm")}${d.km != null && d.km > 0.3 ? `<span class="r-km">📍 ${d.km.toFixed(d.km < 10 ? 1 : 0)} ק"מ</span>` : ""}</div>
-        <div class="pc-sub">${esc(d.store)}${d.city ? ` · ${esc(d.city)}` : ""}</div>
+        <div class="pc-sub">${d.n > 1 ? `<b>ב-${d.n} סניפים</b>, למשל ` : ""}${esc(d.store)}${d.city ? ` · ${esc(d.city)}` : ""}</div>
         ${navLinks(d)}
         <div class="pc-foot"><div class="pc-prices">
           <div class="pc-price">${ils(d.sale)}</div>
           <div class="pc-range"><s>${ils(d.reg)}</s> · חוסכים ${ils(d.reg - d.sale)}${d.minQty > 1 ? ` ליח'` : ""}</div>
           <div class="pc-unit">${d.minQty > 1 ? `בקנייה של ${d.minQty} יח'` : "ליחידה"}${d.club ? " · מועדון" : ""}${d.until ? ` · עד ${d.until}` : ""}</div>
           ${d.cond ? `<div class="pc-cond">מותנה בקנייה מעל ${ils(d.cond)}</div>` : ""}
-        </div><button class="s-add" data-add title="הוספה לסל" aria-label="הוספה לסל">＋</button></div>
+        </div><div class="deal-btns"><button class="s-add" data-share title="שיתוף המבצע" aria-label="שיתוף המבצע כתמונה">📤</button><button class="s-add" data-add title="הוספה לסל" aria-label="הוספה לסל">＋</button></div></div>
       </article>`).join("") + `<div style="grid-column:1/-1">${pagerHTML(list.length, page)}</div>`;
   };
   $("#dGrid").onclick = (e) => {
@@ -1443,6 +1447,18 @@ async function viewDeals() {
     if (e.target.closest(".nav-links")) return;
     const card = e.target.closest("[data-id]"); if (!card) return;
     const d = best.get(card.dataset.id);
+    const sh = e.target.closest("[data-share]");
+    if (sh) {
+      if (sh.disabled) return;
+      sh.disabled = true;
+      shareDeal({ name: d.info[0], img: dealImg(d), sale: d.sale, reg: d.reg, pct: d.pct, chain: d.chain, qty: d.minQty, until: d.until,
+        where: d.n > 1 ? `ב-${d.n} סניפים` : [d.store, d.city].filter(Boolean).join(", "),
+        note: [d.club ? "לחברי מועדון" : "", d.cond ? `בקנייה מעל ${d.cond} ₪` : ""].filter(Boolean).join(" · ") }, `${location.origin}${location.pathname}#/p/${d.bc}`)
+        .then((r) => { if (r === "saved") toast("🖼️ תמונת המבצע נשמרה במכשיר"); })
+        .catch(() => toast("לא הצלחנו להכין את התמונה"))
+        .finally(() => { sh.disabled = false; });
+      return;
+    }
     const p = state.meta[d.bc] || { id: d.bc, barcode: d.bc, name: d.info[0], image: dealImg(d), size: d.info[2] };
     if (e.target.closest("[data-add]")) return addToBasket(p, Math.max(1, d.minQty), e.target.closest("[data-add]"));
     if (!state.meta[d.bc]) state.meta[d.bc] = p;
@@ -1493,6 +1509,65 @@ function viewLists() {
     if (ld) { state.basket = state.lists[+ld.dataset.load].items.map((b) => ({ ...b })); save("basket", state.basket); renderCartCount(); renderDrawer(); toast("🧺 הרשימה נטענה לסל"); openDrawer(true); }
     if (del) { state.lists.splice(+del.dataset.del, 1); save("lists", state.lists); viewLists(); }
   });
+}
+
+// ---------- רשימה משותפת למשפחה ----------
+const itemsText = (n) => (n === 1 ? "מוצר אחד" : `${n} מוצרים`);
+const familyLink = () => `${location.origin}${location.pathname}#/family?j=${family.id}`;
+function keepOldBasket() {
+  if (!state.basket.length) return;
+  state.lists.unshift({ name: "הסל שלי לפני הסל המשותף", items: state.basket.map((b) => ({ ...b })), saved: Date.now() });
+  save("lists", state.lists);
+}
+function viewFamily(invite = "") {
+  const joining = family.valid(invite) && invite !== family.id;
+  app.innerHTML = `
+    <div class="res-head fade-up" style="margin-top:24px"><h1>👨‍👩‍👧 סל משותף למשפחה</h1></div>
+    <div class="card family">${joining ? `
+      <h2>הוזמנתם לסל משותף</h2>
+      <p>אחרי ההצטרפות תראו את אותו סל כמו מי שהזמין אתכם. כל אחד יכול להוסיף מוצרים, ולסמן מה כבר נלקח.</p>
+      ${state.basket.length ? `<p class="muted">הסל הנוכחי שלכם (${itemsText(state.basket.length)}) יישמר ב"הרשימות שלי".</p>` : ""}
+      <button class="btn" id="famJoin">הצטרפות לסל</button> <a class="ghost-btn" href="#/">לא עכשיו</a>` : family.id ? `
+      <h2>✓ הסל שלכם משותף</h2>
+      <p>${state.basket.length ? `${itemsText(state.basket.length)} בסל` : "הסל עדיין ריק"}. כל שינוי מופיע אצל כולם תוך כמה שניות.</p>
+      ${family.error ? `<p class="err" role="alert">אין כרגע חיבור לסל המשותף. השינויים נשמרים אצלכם, ויישלחו כשהחיבור יחזור.</p>` : ""}
+      <div class="sb-actions"><button class="btn" id="famInvite">📤 הזמנת בני משפחה</button><a class="btn dark" href="#/shop">🛒 מצב קנייה</a></div>
+      <p class="muted">מי שמקבל את הקישור יכול לראות ולשנות את הסל. שלחו אותו רק לאנשים שאתם מכירים.</p>
+      <div class="sb-actions"><button class="ghost-btn" id="famLeave">יציאה מהסל המשותף</button><button class="ghost-btn" id="famDel">מחיקת הרשימה לכולם</button></div>` : `
+      <h2>סל אחד, כל הבית</h2>
+      <p>אחד מוסיף חלב מהבית, השני רואה את זה בסופר ומסמן וי. בלי הרשמה: שולחים קישור בוואטסאפ, וזהו.</p>
+      <button class="btn" id="famNew">יצירת סל משותף${state.basket.length ? ` (עם ${itemsText(state.basket.length)} מהסל)` : ""}</button>
+      <p class="muted">המוצרים שבסל יישמרו בשירות חיצוני (Firebase של Google) כדי שכולם יראו אותם. <a href="#/privacy">מדיניות הפרטיות</a></p>`}
+    </div>`;
+  const refresh = () => { renderDrawer(); renderCartCount(); if (location.hash.startsWith("#/family")) viewFamily(); };
+  $("#famNew")?.addEventListener("click", async (e) => { e.target.disabled = true; await family.create(); refresh(); });
+  $("#famJoin")?.addEventListener("click", async (e) => { e.target.disabled = true; keepOldBasket(); await family.join(invite); history.replaceState(null, "", "#/family"); refresh(); });
+  $("#famInvite")?.addEventListener("click", () => share("סל משותף", "🛒 הצטרפו לסל הקניות המשותף שלנו", familyLink()));
+  $("#famLeave")?.addEventListener("click", () => { family.leave(); toast("יצאתם. הסל נשאר אצלכם, אבל כבר לא משותף"); refresh(); });
+  let sure = false;
+  $("#famDel")?.addEventListener("click", async (e) => {
+    if (!sure) { sure = true; e.target.textContent = "בטוחים? הסל יתרוקן אצל כולם. לחצו שוב"; return; }
+    try { await family.destroy(); toast("הרשימה המשותפת נמחקה"); } catch { toast("המחיקה נכשלה, נסו שוב"); }
+    refresh();
+  });
+}
+if (familyOn) {
+  family = createFamily({
+    load, save,
+    getLocal: () => ({ basket: state.basket, done: load("shopDone", {}) }),
+    setLocal: (basket, done) => {
+      state.basket = basket;
+      try { localStorage.setItem("basket", JSON.stringify(basket)); localStorage.setItem("shopDone", JSON.stringify(done)); } catch {}
+    },
+    onChange: () => {
+      renderCartCount(); renderDrawer();
+      const h = location.hash;
+      if (h.startsWith("#/shop")) viewShop();
+      else if (h.startsWith("#/family") && !h.includes("?j=")) viewFamily();
+    },
+    isActive: () => /^#\/(shop|family|basket)/.test(location.hash) || $("#drawer").classList.contains("open"),
+  });
+  $("#menuFav").insertAdjacentHTML("afterend", `<a href="#/family"><span>👨‍👩‍👧</span>סל משותף למשפחה</a>`);
 }
 
 // ---------- shopping mode: רשימה עם וי בזמן הקנייה בסופר ----------
@@ -2156,12 +2231,13 @@ function route() {
   app.onclick = null;
   if (wakeLock && !h.startsWith("#/shop")) { wakeLock.release?.().catch(() => {}); wakeLock = null; }
   if (h.startsWith("#/lists")) return transition(viewLists);
+  if (h.startsWith("#/family") && family) return transition(() => viewFamily(h.split("?j=")[1]));
   if (h.startsWith("#/receipt")) return transition(viewReceipt);
   if (h.startsWith("#/savings")) return transition(viewSavings);
   if (h.startsWith("#/shop")) return transition(viewShop);
   if (h.startsWith("#/access")) return transition(viewAccess);
   if (h.startsWith("#/terms")) return transition(() => viewLegal(TERMS));
-  if (h.startsWith("#/privacy")) return transition(() => viewLegal(PRIVACY));
+  if (h.startsWith("#/privacy")) return transition(() => viewLegal(familyOn ? FAMILY_PRIVACY : PRIVACY));
   if (h.startsWith("#/fav")) return transition(viewFav);
   if (h.startsWith("#/deals")) return transition(viewDeals);
   if (h.startsWith("#/c/")) return transition(() => { viewResults("", +h.slice(4)); });
@@ -2207,6 +2283,10 @@ renderLoc();
 renderCartCount();
 renderDrawer();
 route();
-// במצב סטטי טוענים את אינדקס החיפוש ברקע, כדי שהחיפוש הראשון יהיה מיידי
+// במצב סטטי טוענים את אינדקס החיפוש ברקע, כדי שהחיפוש הראשון יהיה מיידי.
+// המוצרים הנדירים (קובץ גדול יותר) נטענים אחר כך, ובחיבור איטי או חסכוני רק כשצריך אותם
 // בדיקת המעקב מיד (צריכה רק את רשימת המוצרים, לא את אינדקס החיפוש), ובמקביל הכנת החיפוש
-if (window.SAL_STATIC) { setTimeout(() => checkDrops().catch(() => {}), 300); setTimeout(() => ask({ op: "search", term: "חלב" }).catch(() => {}), 500); }
+if (window.SAL_STATIC) { setTimeout(() => checkDrops().catch(() => {}), 300); setTimeout(() => ask({ op: "warm" }).catch(() => {}), 500);
+  const net = navigator.connection;
+  if (!net?.saveData && !/2g|3g/.test(net?.effectiveType || "")) setTimeout(() => ask({ op: "warm", all: true }).catch(() => {}), 9000);
+}
