@@ -296,7 +296,7 @@ async function share(title, text, url) {
     toast("🔗 הקישור הועתק");
   } catch (e) { if (e?.name !== "AbortError") toast("לא הצלחנו לשתף"); }
 }
-const saleCond = (sale) => +(String(sale?.desc || "").match(/מות(?:נה)?\s*(?:ב)?(?:קני[יה]ה?|רכישה)?\s*(?:של|מעל|ב)?\s*-?\s*(\d{2,4})/)?.[1] || 0);
+const saleCond = (sale) => +(String(sale?.desc || "").match(/(?:מות(?:נה)?\s*(?:ב)?(?:קני[יה]ה?|רכישה)?\s*(?:של|מעל|ב)?|(?:יח\S*|קני[יה]ה?)\s+מעל)\s*-?\s*(\d{2,4})/)?.[1] || 0);
 const saleUntil = (sale) => sale?.desc?.match(/בתוקף עד (\d\d\/\d\d)/)?.[1] || "";
 
 // effective unit price at a given quantity (bundle sales need the minimum quantity)
@@ -361,7 +361,7 @@ function openLoc(step = state.loc ? 2 : 1, picked = false) {
   if (!m.open) m.showModal();
   $("#locStep1").hidden = step !== 1;
   $("#locStep2").hidden = step !== 2;
-  if (step === 2) { if (!picked) { locChosen = { city: state.loc.city, x: state.loc.x, y: state.loc.y }; locRadius = state.loc.radius || 0; } drawRadius(); return; }
+  if (step === 2) { if (!picked) { locChosen = { city: state.loc.city, x: state.loc.x, y: state.loc.y, gps: state.loc.x != null }; locRadius = state.loc.radius || 0; } drawRadius(); return; }
   const inp = $("#locInput");
   inp.value = "";
   $("#locSuggest").classList.remove("open");
@@ -370,7 +370,7 @@ function openLoc(step = state.loc ? 2 : 1, picked = false) {
 
 async function drawRadius() {
   const all = await getCities().catch(() => []);
-  const gps = locChosen.x != null;
+  const gps = !!locChosen.gps; // לכל עיר ברשימה יש מיקום, ולכן מיקום לבד לא אומר שזה GPS
   const city = all.find((c) => c.city === locChosen.city) || { city: locChosen.city, stores: 0 };
   const me = gps ? { ...city, x: locChosen.x, y: locChosen.y } : city;
   const hasGeo = me.x != null;
@@ -412,7 +412,16 @@ function gpsError(e) {
 }
 // מי שבחר "לפי המיקום שלי": כשנכנסים שוב לאתר המיקום מתעדכן לבד (רק אם כבר יש הרשאה, בלי לשאול שוב)
 async function refreshGps() {
-  if (state.loc?.x == null || !navigator.permissions) return;
+  if (state.loc?.x == null) return;
+  // עד סוף 2026 בחירת עיר מהרשימה נשמרה בטעות כ"המיקום שלי": נקודה שהיא בדיוק מרכז העיר היא עיר שנבחרה
+  const c = (await getCities().catch(() => [])).find((c) => c.city === state.loc?.city);
+  if (c && c.x === state.loc.x && c.y === state.loc.y) {
+    const { x, y, ...loc } = state.loc;
+    state.loc = { ...loc, label: locLabel(loc.city, loc.radius) };
+    save("loc2", state.loc); renderLoc();
+    return;
+  }
+  if (!navigator.permissions) return;
   try {
     if ((await navigator.permissions.query({ name: "geolocation" })).state !== "granted") return;
     const p = await locateMe();
@@ -433,7 +442,7 @@ function setupLoc() {
     save("locAsked", true);
     renderLoc();
     $("#locModal").close();
-    toast(loc ? `📍 מציג מחירים ב${loc.label}` : "🌍 מציג מחירים בכל הארץ");
+    toast(loc ? `📍 מציג מחירים ${loc.x != null ? `באזור שלי (${loc.radius} ק"מ)` : `ב${loc.label}`}` : "🌍 מציג מחירים בכל הארץ");
     route();
   };
   const pick = (it) => {
@@ -467,7 +476,7 @@ function setupLoc() {
   box.addEventListener("click", (e) => { const b = e.target.closest("[data-i]"); if (b) pick(items[+b.dataset.i]); });
   $("#locRadii").addEventListener("click", (e) => { const b = e.target.closest("[data-r]"); if (b) { locRadius = +b.dataset.r; drawRadius(); } });
   $("#locOk").addEventListener("click", () => {
-    const gps = locChosen.x != null && locRadius > 0;
+    const gps = locChosen.gps && locRadius > 0;
     finish({ label: gps ? `המיקום שלי + ${locRadius} ק"מ` : locLabel(locChosen.city, locRadius), city: locChosen.city, radius: locRadius, ...(gps ? { x: locChosen.x, y: locChosen.y } : {}) });
   });
   // "לפי המיקום שלי": GPS → היישוב הקרוב, והמרחקים נמדדים מהנקודה המדויקת
@@ -478,7 +487,7 @@ function setupLoc() {
       const p = await locateMe();
       reset();
       if (!p) return toast("נראה שאתם מחוץ לישראל. בחרו עיר מהרשימה.");
-      locChosen = p;
+      locChosen = { ...p, gps: true };
       if (!locRadius) locRadius = 10;
       openLoc(2, true);
     } catch (e) { reset(); gpsError(e); }
@@ -1247,7 +1256,7 @@ function renderBasketResults(animate) {
           <div class="ch">${esc(s.chain)}</div>
           <div class="st">${esc(s.store)}</div>
           <div class="tot" data-n="${s.est}">${ils(s.est)}</div>
-          <div class="miss">${s.missing ? `חסרים ${s.missing} מוצרים (מחושבים לפי המחיר הממוצע באזור)` : s.subs ? "יש הכל, עם החלפות" : "כל המוצרים במלאי ✓"}${s.subs ? ` · 🔁 הוחלפו ${s.subs}` : ""}</div>
+          <div class="miss">${s.missing ? `חסרים ${s.missing} מוצרים (מחושבים לפי המחיר המקובל באזור)` : s.subs ? "יש הכל, עם החלפות" : "מוכרים שם את כל המוצרים ✓"}${s.subs ? ` · 🔁 הוחלפו ${s.subs}` : ""}</div>
         </div>`).join("")}
     </div>
     ${worst && worst.est - best.est > 0.5 ? `
@@ -1662,7 +1671,7 @@ function showAlertsPopup(list) {
           <span class="${a.type === "sale" ? "ai-sale" : "ai-drop"}">${a.type === "sale" ? "🔥 במבצע" : "⬇ המחיר ירד"}: <b>${ils(a.now)}</b> במקום ${ils(a.was)}</span></span>
         <span class="ai-save">-${Math.round((1 - a.now / a.was) * 100)}%</span>
       </a>`).join("")}</div>
-    ${"Notification" in window && Notification.permission === "default" ? `<button type="button" class="btn dark block" id="askNotif">🔔 קבלת התראות גם בטלפון</button>` : ""}
+    ${"Notification" in window && Notification.permission === "default" ? `<button type="button" class="btn dark block" id="askNotif">🔔 הצגת הודעה גם במכשיר</button>` : ""}
     <div class="loc-links"><a class="ghost-btn" href="#/fav" id="alertsAll">לכל המוצרים במעקב</a><button type="button" class="ghost-btn" id="alertsClose">סגירה</button></div>
   </div>`;
   document.body.append(dlg);
@@ -1673,7 +1682,7 @@ function showAlertsPopup(list) {
     if (e.target.closest("#askNotif")) {
       const p = await Notification.requestPermission().catch(() => "denied");
       e.target.closest("#askNotif").remove();
-      toast(p === "granted" ? "✓ תקבלו התראה בכל פעם שמחיר ירד" : "ההתראות לא אושרו. אפשר לשנות בהגדרות הדפדפן.");
+      toast(p === "granted" ? "✓ כשתיכנסו לאתר ומחיר ירד, תופיע הודעה גם במכשיר" : "ההתראות לא אושרו. אפשר לשנות בהגדרות הדפדפן.");
     }
   });
   // התראה של המערכת (אם אושרה), גם כשהאתר ברקע
@@ -1998,8 +2007,8 @@ function voiceAdd() {
 }
 
 // ---------- 🥗 סינון לפי תזונה (לפי מילים בשם המוצר ובשמות שהרשתות נותנות לו) ----------
-const DIETS = [["ללא גלוטן", /ללא גלוטן|נטול גלוטן|ל\.?ג\b|gluten.?free/i], ["טבעוני", /טבעוני|vegan|על בסיס צמחי/i], ["ללא סוכר", /ללא (?:תוספת )?סוכר|דיאט|זירו|zero|ללא סוכר/i],
-  ["ללא לקטוז", /ללא לקטוז|נטול לקטוז/], ["אורגני", /אורגני|organic/i], ["למהדרין", /מהדרין|בד"?צ|בדץ/], ["דל שומן", /דל שומן|לייט|light|0%|1%/i], ["עשיר בחלבון", /חלבון|protein/i]];
+const DIETS = [["ללא גלוטן", /ללא גלוטן|נטול גלוטן|לל"ג|gluten.?free/i], ["טבעוני", /טבעוני|vegan|על בסיס צמחי/i], ["ללא סוכר", /ללא (?:תוספת )?סוכר|דיאט|זירו|zero|ללא סוכר/i],
+  ["ללא לקטוז", /ללא לקטוז|נטול לקטוז/], ["אורגני", /אורגני|organic/i], ["למהדרין", /מהדרין|בד"?צ|בדץ/], ["דל שומן", /דל שומן|לייט|light|(?<![\d.])[01]%/i], ["עשיר בחלבון", /חלבון|protein/i]];
 
 // ---------- 📊 כמה חסכתי ----------
 state.savings = load("savings", []);
@@ -2141,7 +2150,7 @@ function viewFav() {
     ${list.length ? `<p class="muted" style="margin:0 0 14px">המחירים בכרטיסים הם טווח המחירים בכל הארץ. לחצו על מוצר למחירים באזור שלכם.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px"><button class="btn" id="favAll">🧺 הוספת כולם לסל</button></div>
     <div class="pgrid" id="favGrid">${list.map((p, i) => productCard(p, i).replace("<div class=\"pc-top\">", state.drops[p.id] ? `<div class="pc-top"><span class="drop-badge">${state.drops[p.id].type === "sale" ? "🔥 במבצע" : "⬇ ירד"}: ${ils(state.drops[p.id].now)}</span>` : "<div class=\"pc-top\">")).join("")}</div>`
-    : `<div class="card empty"><div class="big">⭐</div><h3>עוד אין מועדפים</h3><p>בדף של מוצר לחצו על "☆ מעקב מחיר". כשהמחיר יירד או שהמוצר ייכנס למבצע, תקפוץ לכם התראה.</p><a class="btn" href="#/">לחיפוש מוצרים</a></div>`}`;
+    : `<div class="card empty"><div class="big">⭐</div><h3>עוד אין מועדפים</h3><p>בדף של מוצר לחצו על "☆ מעקב מחיר". בכל כניסה לאתר נבדוק אם המחיר ירד או שהמוצר נכנס למבצע, ונציג לכם הודעה.</p><a class="btn" href="#/">לחיפוש מוצרים</a></div>`}`;
   $("#favAll")?.addEventListener("click", () => { for (const p of list) if (!state.basket.some((b) => b.id === p.id)) addToBasket(p, 1); toast(`✓ ${list.length} מוצרים בסל`); });
   $("#favGrid")?.addEventListener("click", (e) => {
     const card = e.target.closest("[data-id]"); if (!card) return;
@@ -2169,13 +2178,13 @@ async function viewStatus() {
       <b>⚠️ ${late.length === 1 ? "רשת אחת לא התעדכנה" : `${late.length} רשתות לא התעדכנו`} בשעות האחרונות</b>
       <div class="muted" style="margin-top:4px">${late.slice(0, 8).map((c) => `${esc(c.name)} (${c.last_ok ? ago(c.last_ok) : "אף פעם"})`).join(" · ")}${late.length > 8 ? " ועוד" : ""}.
       ${late.length === 1 ? "המחירים שלה באתר הם מהעדכון האחרון שהצליח, וייתכן שהשתנו מאז." : "המחירים שלהן באתר הם מהעדכון האחרון שהצליח, וייתכן שהשתנו מאז."}</div>
-      ${home.length && homeH >= 3 ? `<div class="muted" style="margin-top:6px">🏠 ${home.length} מהרשתות (${home.map((c) => esc(c.name)).join(", ")}) נשאבות מהמחשב הביתי, כי הן חוסמות גישה מחו"ל. העדכון שלהן מחכה שהמחשב יהיה דלוק ומחובר.</div>` : ""}
+      ${home.length && homeH >= 3 ? `<div class="muted" style="margin-top:6px">🕒 ${home.length} מהרשתות (${home.map((c) => esc(c.name)).join(", ")}) מתעדכנות בתדירות נמוכה יותר, ולכן המחירים בהן עשויים להיות מלפני כמה שעות או יותר.</div>` : ""}
     </div>` : "";
   $("#stRows").innerHTML = warn + st.chains.map((c, i) => {
     const h = hrs(c), ok = h < 3;
     return `<div class="row" style="--i:${Math.min(i, 14)}">
       <div class="rank" style="background:${ok ? "var(--brand-soft)" : "var(--accent-soft)"}" title="${ok ? "מעודכן" : h < 30 ? "לא עודכן בשעות האחרונות" : "לא עודכן יותר מיממה"}">${ok ? "✓" : h < 30 ? "⏳" : "⚠️"}</div>
-      <div class="r-main"><div class="r-chain">${chainTag(c.name)}</div><div class="r-store">${c.stores} סניפים${c.home ? " · 🏠 נשאבת מהמחשב הביתי" : ""}${c.last_error ? ` · ${esc(c.last_error)}` : ""}</div></div>
+      <div class="r-main"><div class="r-chain">${chainTag(c.name)}</div><div class="r-store">${c.stores} סניפים${c.home ? " · מתעדכנת פחות" : ""}${c.last_error ? ` · ${esc(c.last_error)}` : ""}</div></div>
       <div class="r-price"><div style="font-weight:700">${c.last_ok ? ago(c.last_ok) : "—"}</div><div class="r-store">${t(c.last_ok)}</div></div>
     </div>`;
   }).join("") + `<p class="muted" style="text-align:center;margin-top:18px">המקור: הקבצים שכל רשת מחויבת לפרסם לפי חוק שקיפות המחירים (<a href="https://www.gov.il/he/pages/cpfta_prices_regulations" target="_blank" rel="noopener">gov.il</a>). האתר בודק עדכונים בערך כל חצי שעה.</p>`;

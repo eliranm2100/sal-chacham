@@ -116,7 +116,7 @@ const api = {
       const stores = rows.map((r) => ({
         key: String(r.sid), chain: r.chain, store: r.store, address: [r.address, r.city].filter(Boolean).join(", "),
         city: r.city,
-        price: r.price, sale: bestSale(r.price, byStore.get(r.sid) || []),
+        price: r.price, sale: bestSale(r.price, byStore.get(r.sid) || [], !!prod?.weighted),
         online: ONLINE.test(r.store + " " + r.sub_chain),
       }));
       return { id, name: prod?.name || "", manufacturer: prod?.manufacturer || "", image: "", stores, source: "קבצי שקיפות מחירים רשמיים" };

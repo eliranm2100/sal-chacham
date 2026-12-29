@@ -10,9 +10,10 @@ import { mkdirSync, rmSync, writeFileSync, readFileSync, cpSync } from "node:fs"
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openDb } from "./lib/db.mjs";
-import { bestSale, saleCondition } from "./lib/sales.mjs";
+import { bestSale, saleCondition, chainLow, chainHigh } from "./lib/sales.mjs";
 import { loadImages } from "./lib/images.mjs";
-import { bestName, otherNames, sizeInfo, categoryOf } from "./lib/names.mjs";
+import { bestName, otherNames, sizeInfo, categoryOf, isSmoking } from "./lib/names.mjs";
+import { unescape } from "./lib/xml.mjs";
 import { loadGeo } from "./lib/geo.mjs";
 import { loadStoreGeo } from "./lib/store-geo.mjs";
 import { loadChainImages } from "./lib/chain-images.mjs";
@@ -166,13 +167,13 @@ function collectDeals(barcode, info, rows, saleOf) {
 }
 
 let lastSaleOf = new Map();
-function emit(barcode, rows, names, info) {
+function emit(barcode, rows, names, info, weighted) {
   if (!bucket) { bucket = { sales: [], items: {}, names: {} }; buckets.push(barcode); }
   if (names.length) bucket.names[barcode] = names;
   const promos = promosFor(barcode);
   const saleIdx = new Map(), saleOf = new Map();
   const list = rows.map((r) => {
-    const sale = promos.has(r.sid) ? bestSale(r.price, promos.get(r.sid)) : null;
+    const sale = promos.has(r.sid) ? bestSale(r.price, promos.get(r.sid), weighted) : null;
     if (sale) saleOf.set(r.sid, sale);
     if (!sale) return [r.sid, r.price];
     const k = JSON.stringify(sale);
@@ -186,35 +187,46 @@ function emit(barcode, rows, names, info) {
   nPrices += list.length;
   if (size >= BUCKET_BYTES) flush();
   // מחיר המבצע הזול ביותר שפתוח לכולם (בלי מועדון ובלי תנאי קנייה מינימלית), להתראות על מוצרים במעקב
-  let saleMin = 0;
-  for (const sale of saleOf.values()) if (!sale.club && !saleCondition(sale.desc) && (!saleMin || sale.price < saleMin)) saleMin = sale.price;
-  return saleMin;
+  // רק מבצע ליחידה אחת, שתקף בכמה סניפים של אותה רשת
+  const open = new Map();
+  for (const [sid, sale] of saleOf) if (!sale.club && !(sale.minQty > 1) && !saleCondition(sale.desc)) { const c = chainOf.get(sid); (open.get(c) || open.set(c, []).get(c)).push(sale.price); }
+  return open.size ? Math.min(...[...open.values()].map((l) => chainLow(l.sort((a, b) => a - b)))) : 0;
 }
 
 // דפים קבועים למנועי חיפוש (lib/seo-pages.mjs)
 const seo = createSeo({ chainNames: chainList.map((c) => c.name), stores, chainOf, cityCode: (c) => codeOf.get(c) });
 const prodInfo = db.prepare("SELECT barcode, name, manufacturer, quantity, unit_qty, unit_measure, weighted FROM products ORDER BY barcode").iterate();
 let info = prodInfo.next();
-let cur = null, rows = [];
+const SHOW_SMOKING = true;
+let cur = null, rows = [], nOdd = 0, nSmoke = 0;
 const finish = () => {
   if (cur == null || !rows.length) return;
   while (!info.done && info.value.barcode < cur) info = prodInfo.next();
   const p = !info.done && info.value.barcode === cur ? info.value : { name: "", manufacturer: "" };
+  // מחיר שרחוק מאוד מהמחיר האמצעי במוצר נפוץ הוא טעות בקובץ של הרשת (למשל 636.90 במקום 36.90)
+  if (rows.length >= 20) {
+    const mid = rows.map((r) => r.price).sort((a, b) => a - b)[rows.length >> 1], ok = rows.filter((r) => r.price <= mid * 5 && r.price >= mid * 0.15);
+    nOdd += rows.length - ok.length;
+    rows = ok;
+  }
   let min = Infinity, max = -Infinity, cheap = 0, mask = 0;
-  const seen = new Set();
-  for (const r of rows) {
-    const c = chainOf.get(r.sid);
-    if (!seen.has(c)) { seen.add(c); mask += 2 ** c; }
-    if (r.price < min) { min = r.price; cheap = c; }
-    if (r.price > max) max = r.price;
+  const seen = new Map();
+  for (const r of rows) { const c = chainOf.get(r.sid); (seen.get(c) || seen.set(c, []).get(c)).push(r.price); }
+  for (const [c, l] of seen) {
+    mask += 2 ** c;
+    l.sort((a, b) => a - b);
+    if (chainLow(l) < min) { min = chainLow(l); cheap = c; }
+    max = Math.max(max, chainHigh(l));
   }
   const alts = altNames.get(cur) || [];
   const name = bestName(p.name, alts);
+  if (!SHOW_SMOKING && isSmoking(name)) { nSmoke++; return; }
+  p.manufacturer = unescape(p.manufacturer || "");
   const [size, per, unit] = sizeInfo(p.quantity, p.unit_qty, p.unit_measure, p.weighted);
   // [ברקוד, שם, יצרן, סניפים, רשתות, מינ', מקס', שמות נוספים, תמונה, הרשת הכי זולה, מסכת רשתות, גודל, מחלק ליחידת מידה, סוג יחידה]
   const cat = categoryOf(name);
   products.push([String(cur), name, p.manufacturer, rows.length, seen.size, min, max, aliasesOf(cur, name, p.name), imgOf(cur), cheap, mask, size, per ? +per.toFixed(3) : 0, unit, cat]);
-  products[products.length - 1].push(emit(cur, rows, otherNames(name, [p.name, ...alts]), [name, imgOf(cur), size, rows.length]) || 0);
+  products[products.length - 1].push(emit(cur, rows, otherNames(name, [p.name, ...alts]), [name, imgOf(cur), size, rows.length], !!p.weighted) || 0);
   seo.add(cur, { name, maker: /^[\s\-.,_*?]*$|^(לא ידוע|כללי|unknown)$/i.test(p.manufacturer || "") ? "" : p.manufacturer, size, img: imgOf(cur), cat, per, unit }, rows, lastSaleOf);
 };
 for (const r of db.prepare("SELECT barcode, sid, price FROM prices ORDER BY barcode").iterate()) {
@@ -223,6 +235,7 @@ for (const r of db.prepare("SELECT barcode, sid, price FROM prices ORDER BY barc
 }
 finish();
 flush();
+console.log(`מחירים חריגים שלא נכנסו: ${nOdd.toLocaleString()}${nSmoke ? ` · מוצרי עישון שהוסתרו: ${nSmoke}` : ""}`);
 
 // אינדקס החיפוש: שמות יצרנים במילון, ומוצרים נפוצים (100+ סניפים) בקובץ קטן שנטען ראשון. השאר נטענים ברקע או כשצריך אותם
 products.sort((a, b) => b[4] - a[4] || b[3] - a[3]);
@@ -249,9 +262,6 @@ const week = weekMoves(db); // מה התייקר השבוע; null עד שיש ש
   const p = {};
   for (const bc of used) p[bc] = dealProducts[bc];
   put("deals.json", { p, c });
-  // המחיר הזול ביותר לפני כחודש (מתוך היסטוריית המחירים), לדפי המוצר
-  let histQ = null;
-  try { histQ = db.prepare("SELECT min FROM history WHERE barcode = ? AND day BETWEEN ? AND ? ORDER BY day DESC LIMIT 1"); } catch {}
   const today = Math.floor((Date.now() - Date.UTC(2026, 0, 1)) / 864e5);
   let lastQ = null, oldQ = null;
   try {
@@ -265,7 +275,6 @@ const week = weekMoves(db); // מה התייקר השבוע; null עד שיש ש
   const s = seo.write(OUT, {
     updated: db.prepare("SELECT v FROM meta WHERE k = 'last_ingest'").get()?.v || null,
     deals: c, dealProducts: p, reports, week, version: V, gameFile: join(HERE, "data", "game.json"),
-    histMin: (bc) => { const r = histQ?.get(Number(bc), today - 35, today - 28); return r?.min ? r.min / 100 : null; },
     // המחיר הממוצע בארץ עכשיו ולפני כ-30 יום
     hist: (bc) => { const n = lastQ?.get(Number(bc), today - 3), o = oldQ?.get(Number(bc), today - 35, today - 28); return n?.avg && o?.avg ? { now: n.avg / 100, old: o.avg / 100 } : null; },
   });
