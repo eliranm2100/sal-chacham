@@ -72,6 +72,13 @@ try {
   for (const [name, list] of Object.entries(JSON.parse(readFileSync(join(HERE, "geo", "branches.json"), "utf8"))))
     if (nameIdx.has(name) && list.length) branches[nameIdx.get(name)] = list.map((b) => [b.name, b.address, b.city, b.x, b.y, b.exact ? 1 : 0]);
 } catch {}
+const geo = await loadGeo();
+let settlements = [];
+try { settlements = JSON.parse(readFileSync(join(HERE, "data", "settlements.json"), "utf8")); } catch {}
+const codeOf = new Map(settlements.map((s) => [s.name, s.code]));
+// איתור כתובת שנפל רחוק מהעיר (רחוב באותו שם במקום אחר): עדיף בלי מיקום מדויק מאשר מיקום שגוי. ערים גדולות ורחבות: סף גבוה יותר
+const WIDE = new Set(["ירושלים", "תל אביב - יפו", "ראשון לציון", "חיפה", "באר שבע"]);
+const farOff = (g, city) => { const c = geo[codeOf.get(city)]; return !!c && Math.hypot(g[0] - c[0], g[1] - c[1]) > (WIDE.has(city) ? 12 : 6.5); };
 put("stores.json", {
   chains: chainList.map((c) => c.name),
   noLoc,
@@ -81,14 +88,10 @@ put("stores.json", {
     const g = storeGeo[`${s.chain_id}:${s.store_id}`];
     // יש רשתות שכותבות "unknown" במקום כתובת
     const address = /^(unknown|null|none|n\/a|לא ידוע|-+|0)$/i.test((s.address || "").trim()) ? "" : s.address;
-    return [s.sid, chainIdx.get(s.chain_id), s.name, address, s.city, ONLINE.test(s.name + " " + s.sub_chain) ? 1 : 0, ...(g ? g : [])];
+    return [s.sid, chainIdx.get(s.chain_id), s.name, address, s.city, ONLINE.test(s.name + " " + s.sub_chain) ? 1 : 0, ...(g && !farOff(g, s.city) ? g : [])];
   }),
 });
 // [עיר, סניפים, רשתות, מזרח, צפון] (ק"מ ברשת ישראל, לחישוב "עד X ק"מ")
-const geo = await loadGeo();
-let settlements = [];
-try { settlements = JSON.parse(readFileSync(join(HERE, "data", "settlements.json"), "utf8")); } catch {}
-const codeOf = new Map(settlements.map((s) => [s.name, s.code]));
 put("cities.json", db.prepare(`SELECT s.city, COUNT(*) stores, COUNT(DISTINCT s.chain_id) chains FROM stores s
   WHERE s.city <> '' AND EXISTS (SELECT 1 FROM prices p WHERE p.sid = s.sid LIMIT 1)
   GROUP BY s.city ORDER BY stores DESC`).all().map((c) => [c.city, c.stores, c.chains, ...(geo[codeOf.get(c.city)] || [])]));

@@ -108,7 +108,7 @@ const staticApi = {
       if (!s) continue;
       let km;
       if (near) {
-        // רשת שלא פרסמה מיקומי סניפים: שורה אחת עם המחיר הזול בסניפים שלה, במקום להיעלם
+        // רשת שלא פרסמה מיקומי סניפים: שורה אחת, לפי רשימת הסניפים מהאתר הרשמי שלה (בהמשך)
         if (!s[4]) { if (noLoc.has(s[1]) && !s[5]) (unknown.get(s[1]) || unknown.set(s[1], []).get(s[1])).push({ price, si }); continue; }
         if (!R) { if (s[4] !== city) continue; }
         else if (s[6] != null && center?.x != null) { km = Math.hypot(s[6] - center.x, s[7] - center.y); if (km > R) continue; }
@@ -125,23 +125,18 @@ const staticApi = {
       const u = list.sort((a, b) => a.price - b.price)[Math.floor((list.length - 1) / 2)];
       // יש רשימת סניפים מהאתר הרשמי של הרשת: הסניף הקרוב אליי, עם מרחק וניווט (המחיר כמעט אחיד בכל סניפי הרשת)
       const br = st.branches?.[c];
-      if (br?.length && near) {
-        let best = null, bkm = Infinity;
-        for (const b of br) {
-          const km = center?.x != null ? Math.hypot(b[3] - center.x, b[4] - center.y) : Infinity;
-          if (!R ? b[2] === city && (best == null || km < bkm) : km < bkm) { best = b; bkm = km; }
-        }
-        // אין סניף של הרשת באזור שבחרתי: לא מציגים אותה
-        if (!best || (R && bkm > R)) continue;
-        stores.push({
-          key: "u" + c, chain: st.chains[c], store: best[0], address: [best[1], best[2]].filter(Boolean).join(", "), city: best[2],
-          km: Number.isFinite(bkm) ? bkm : undefined, exact: !!best[5], x: best[3], y: best[4], price: u.price, online: false, uniform: true, sale: saleOf(u.si),
-        });
-        continue;
+      // אין רשימה כזו: לא יודעים אם יש סניף באזור, ולכן הרשת לא מוצגת בכלל
+      if (!br?.length) continue;
+      let best = null, bkm = Infinity;
+      for (const b of br) {
+        const km = center?.x != null ? Math.hypot(b[3] - center.x, b[4] - center.y) : Infinity;
+        if (!R ? b[2] === city && (best == null || km < bkm) : km < bkm) { best = b; bkm = km; }
       }
+      // אין סניף של הרשת באזור שבחרתי: לא מציגים אותה
+      if (!best || (R && bkm > R)) continue;
       stores.push({
-      key: "u" + c, chain: st.chains[c], store: "מיקום הסניפים לא פורסם", address: `המחיר הנפוץ בסניפי הרשת (${list.length} סניפים). הרשת לא מפרסמת את כתובות הסניפים שלה`, city: "",
-      price: u.price, online: false, unknownLoc: true, sale: saleOf(u.si),
+        key: "u" + c, chain: st.chains[c], store: best[0], address: [best[1], best[2]].filter(Boolean).join(", "), city: best[2],
+        km: Number.isFinite(bkm) ? bkm : undefined, exact: !!best[5], x: best[3], y: best[4], price: u.price, online: false, uniform: true, sale: saleOf(u.si),
       });
     }
     return { ...(meta || {}), id: String(bc), stores, names: b.names?.[bc] || [] };
@@ -351,7 +346,7 @@ const clubsLabel = () => (state.clubs == null ? "💳 כל המועדונים" :
 
 // ניווט לסניף: לנקודה המדויקת אם ידועה, אחרת לפי שם הסניף והכתובת
 function navLinks(s) {
-  if (!s || s.online || s.unknownLoc) return "";
+  if (!s || s.online) return "";
   let w, g;
   if (s.x != null) { const [lat, lon] = fromITM(s.x, s.y); const ll = `${lat.toFixed(6)},${lon.toFixed(6)}`; w = `https://waze.com/ul?ll=${ll}&navigate=yes`; g = `https://www.google.com/maps/dir/?api=1&destination=${ll}`; }
   else if (s.address) { const q = encodeURIComponent(`${s.chain} ${s.store} ${s.address}`); w = `https://waze.com/ul?q=${q}&navigate=yes`; g = `https://www.google.com/maps/search/?api=1&query=${q}`; }

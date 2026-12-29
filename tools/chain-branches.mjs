@@ -1,14 +1,17 @@
-// סניפים של רשתות שלא מפרסמות קובץ סניפים תקין בפורטל השקיפות (רמי לוי, אושר עד):
+// סניפים של רשתות שלא מפרסמות קובץ סניפים תקין בפורטל השקיפות (רמי לוי, אושר עד, חצי חינם):
 // לוקחים את רשימת הסניפים מהאתר הרשמי של הרשת, ומאתרים כל כתובת במפה (OpenStreetMap / Nominatim).
 // התוצאה נשמרת ב-geo/branches.json, והאתר מציג את הסניף הקרוב, עם מרחק וניווט.
 // הרצה: node tools/chain-branches.mjs   (מריצים מדי פעם; כתובת שכבר אותרה לא נשאלת שוב)
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { toITM } from "../public/itm.js";
+import { loadCities, cityName } from "../lib/cities.mjs";
+
+await loadCities();
 
 const OUT = fileURLToPath(new URL("../geo/branches.json", import.meta.url));
 const UA_WEB = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
-const UA_GEO = "sal-chacham/1.0 (+https://github.com/eliranm2100/sal-chacham)";
+const UA_GEO = "sal-chacham/1.0 (+https://zolbasal.com)";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const web = async (u) => { const r = await fetch(u, { headers: { "User-Agent": UA_WEB } }); if (!r.ok) throw new Error(`HTTP ${r.status} ${u}`); return r; };
 
@@ -37,7 +40,12 @@ async function osherAd() {
   }
   return out;
 }
-const CHAINS = { "רמי לוי": ramiLevy, "אושר עד": osherAd };
+// מתוך https://shop.hazi-hinam.co.il/branches (העמוד נבנה בדפדפן, ולכן הרשימה כתובה כאן; נבדקה בדצמבר 2026)
+const haziHinam = async () => [
+  ["שרונים", "הרקון 2", "הוד השרון"], ["אם המושבות", "ראשון לציון 1", "פתח תקווה"], ["המרכבה", "המרכבה 31", "חולון"], ["הכישור", "הכישור 22", "חולון"],
+  ['הלח"י', 'הלח"י 16', "ראשון לציון"], ["הכשרת היישוב", "הכשרת היישוב 3", "ראשון לציון"], ["שוק משה לוי", "משה לוי 8", "ראשון לציון"], ["רחובות", "דרך הים 1", "רחובות"],
+].map(([name, address, city]) => ({ name, city, address }));
+const CHAINS = { "רמי לוי": ramiLevy, "אושר עד": osherAd, "חצי חינם": haziHinam };
 
 // ---------- איתור במפה ----------
 const clean = (s = "") => s.replace(/\(.*?\)/g, " ").replace(/רח'|רחוב|שד'|שד׳|שדרות|אזור התעשייה|א\.ת\.?|מתחם|קניון|פינת.*$/g, " ").replace(/[,"]/g, " ").replace(/\s+/g, " ").trim();
@@ -50,7 +58,7 @@ async function lookup(q) {
 }
 
 const prev = (() => { try { return JSON.parse(readFileSync(OUT, "utf8")); } catch { return {}; } })();
-const cities = await (await web("https://zolbasal.com/data/cities.json")).json();
+const cities = await web("https://zolbasal.com/data/cities.json").then((r) => r.json()).catch(() => JSON.parse(readFileSync(new URL("../dist/data/cities.json", import.meta.url), "utf8")));
 const center = (city) => { const c = cities.find((x) => x[0] === city) || cities.find((x) => x[0].includes(city) || city.includes(x[0])); return c ? [c[3], c[4]] : null; };
 const out = {};
 for (const [chain, fetchList] of Object.entries(CHAINS)) {
@@ -60,6 +68,7 @@ for (const [chain, fetchList] of Object.entries(CHAINS)) {
   out[chain] = [];
   let exact = 0;
   for (const b of list) {
+    b.city = cityName(b.city, b.address, b.name); // כתיב אחיד: "קריית גת" ← "קרית גת"
     // סניף שעוד לא נפתח ("יפתח בשנת 2027")
     if (/יפתח|בקרוב|נפתח ב/.test(b.address + " " + b.name)) continue;
     const was = old.get(`${b.city}|${b.address}`);

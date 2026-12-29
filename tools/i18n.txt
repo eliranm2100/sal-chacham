@@ -63,8 +63,6 @@
 שגיאה|Error|Ошибка|Erreur|خطأ
 שגיאה בטעינת הנתונים|Could not load the data|Не удалось загрузить данные|Impossible de charger les données|تعذّر تحميل البيانات
 זול בסל הותקן|Zol BaSal is installed|Zol BaSal установлено|Zol BaSal est installé|تم تثبيت Zol BaSal
-מיקום הסניפים לא פורסם|Branch locations not published|Адреса магазинов не опубликованы|Adresses des magasins non publiées|لم تُنشر مواقع الفروع
-המחיר הנפוץ בסניפי הרשת ({} סניפים). הרשת לא מפרסמת את כתובות הסניפים שלה|Typical price across the chain ({} branches). The chain does not publish its branch addresses|Типичная цена в сети ({} магазинов). Сеть не публикует адреса магазинов|Prix courant dans l'enseigne ({} magasins). L'enseigne ne publie pas les adresses de ses magasins|السعر الشائع في الشبكة ({} فرع). الشبكة لا تنشر عناوين فروعها
 תינוקות|Baby|Детские товары|Bébé|الأطفال الرضّع
 חיות מחמד|Pets|Для животных|Animaux|الحيوانات الأليفة
 ניקיון ונייר|Cleaning and paper|Уборка и бумага|Entretien et papier|تنظيف وورق
