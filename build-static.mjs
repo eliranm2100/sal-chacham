@@ -10,7 +10,7 @@ import { mkdirSync, rmSync, writeFileSync, readFileSync, cpSync } from "node:fs"
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openDb } from "./lib/db.mjs";
-import { bestSale, saleCondition, chainLow, chainHigh } from "./lib/sales.mjs";
+import { bestSale, saleCondition, chainLow, chainHigh, mainland, NO_VAT_CITY } from "./lib/sales.mjs";
 import { loadImages } from "./lib/images.mjs";
 import { bestName, otherNames, sizeInfo, categoryOf, isSmoking } from "./lib/names.mjs";
 import { unescape } from "./lib/xml.mjs";
@@ -129,6 +129,7 @@ const flush = () => {
 };
 // ---------- "המציאות באזור": המבצעים החזקים בכל עיר (הנחה של 15% ומעלה, על מוצרים שנמכרים ב-5 סניפים לפחות) ----------
 const cityOf = new Map(stores.map((s) => [s.sid, s.city]));
+const isEilat = (sid) => cityOf.get(sid) === NO_VAT_CITY;
 const dealsByCity = new Map(), dealProducts = {};
 const addDeal = (city, score, deal) => {
   const l = dealsByCity.get(city) || dealsByCity.set(city, []).get(city);
@@ -150,6 +151,7 @@ function collectDeals(barcode, info, rows, saleOf) {
     const until = sale.until ? sale.until.slice(8, 10) + "/" + sale.until.slice(5, 7) : "";
     const deal = [String(barcode), r.sid, r.price, sale.price, sale.minQty || 1, sale.club ? 1 : 0, until, cond];
     if (!best.has(city) || best.get(city)[0] < score) best.set(city, [score, deal]);
+    if (city === NO_VAT_CITY) continue;
     const key = [chainOf.get(r.sid), sale.price, sale.minQty || 1, sale.club ? 1 : 0, cond].join("|");
     (same.get(key) || same.set(key, []).get(key)).push([r.price, score, deal]);
   }
@@ -187,12 +189,12 @@ function emit(barcode, rows, names, info, weighted) {
   // מחיר המבצע הזול ביותר שפתוח לכולם (בלי מועדון ובלי תנאי קנייה מינימלית), להתראות על מוצרים במעקב
   // רק מבצע ליחידה אחת, שתקף בכמה סניפים של אותה רשת
   const open = new Map();
-  for (const [sid, sale] of saleOf) if (!sale.club && !(sale.minQty > 1) && !saleCondition(sale.desc)) { const c = chainOf.get(sid); (open.get(c) || open.set(c, []).get(c)).push(sale.price); }
+  for (const [sid, sale] of saleOf) if (!isEilat(sid) && !sale.club && !(sale.minQty > 1) && !saleCondition(sale.desc)) { const c = chainOf.get(sid); (open.get(c) || open.set(c, []).get(c)).push(sale.price); }
   return open.size ? Math.min(...[...open.values()].map((l) => chainLow(l.sort((a, b) => a - b)))) : 0;
 }
 
 // דפים קבועים למנועי חיפוש (lib/seo-pages.mjs)
-const seo = createSeo({ chainNames: chainList.map((c) => c.name), stores, chainOf, cityCode: (c) => codeOf.get(c) });
+const seo = createSeo({ chainNames: chainList.map((c) => c.name), stores, chainOf, isEilat, cityCode: (c) => codeOf.get(c) });
 const prodInfo = db.prepare("SELECT barcode, name, manufacturer, quantity, unit_qty, unit_measure, weighted FROM products ORDER BY barcode").iterate();
 let info = prodInfo.next();
 const SHOW_SMOKING = true;
@@ -209,9 +211,10 @@ const finish = () => {
   }
   let min = Infinity, max = -Infinity, cheap = 0, mask = 0;
   const seen = new Map();
-  for (const r of rows) { const c = chainOf.get(r.sid); (seen.get(c) || seen.set(c, []).get(c)).push(r.price); }
+  const land = mainland(rows, isEilat), all = new Set(rows.map((r) => chainOf.get(r.sid)));
+  for (const r of land) { const c = chainOf.get(r.sid); (seen.get(c) || seen.set(c, []).get(c)).push(r.price); }
+  for (const c of all) mask += 2 ** c;
   for (const [c, l] of seen) {
-    mask += 2 ** c;
     l.sort((a, b) => a - b);
     if (chainLow(l) < min) { min = chainLow(l); cheap = c; }
     max = Math.max(max, chainHigh(l));
@@ -223,9 +226,9 @@ const finish = () => {
   const [size, per, unit] = sizeInfo(p.quantity, p.unit_qty, p.unit_measure, p.weighted);
   // [ברקוד, שם, יצרן, סניפים, רשתות, מינ', מקס', שמות נוספים, תמונה, הרשת הכי זולה, מסכת רשתות, גודל, מחלק ליחידת מידה, סוג יחידה]
   const cat = categoryOf(name);
-  products.push([String(cur), name, p.manufacturer, rows.length, seen.size, min, max, aliasesOf(cur, name, p.name), imgOf(cur), cheap, mask, size, per ? +per.toFixed(3) : 0, unit, cat]);
+  products.push([String(cur), name, p.manufacturer, rows.length, all.size, min, max, aliasesOf(cur, name, p.name), imgOf(cur), cheap, mask, size, per ? +per.toFixed(3) : 0, unit, cat]);
   products[products.length - 1].push(emit(cur, rows, otherNames(name, [p.name, ...alts]), [name, imgOf(cur), size, rows.length], !!p.weighted) || 0);
-  seo.add(cur, { name, maker: /^[\s\-.,_*?]*$|^(לא ידוע|כללי|unknown)$/i.test(p.manufacturer || "") ? "" : p.manufacturer, size, img: imgOf(cur), cat, per, unit }, rows, lastSaleOf);
+  seo.add(cur, { name, maker: /^[\s\-.,_*?]*$|^(לא ידוע|כללי|unknown)$/i.test(p.manufacturer || "") ? "" : p.manufacturer, size, img: imgOf(cur), cat, per, unit, ctrl: /פיקוח|מפוקח/.test([p.name, ...alts].join(" ")) }, rows, lastSaleOf);
 };
 for (const r of db.prepare("SELECT barcode, sid, price FROM prices ORDER BY barcode").iterate()) {
   if (r.barcode !== cur) { finish(); cur = r.barcode; rows = []; }

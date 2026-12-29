@@ -112,7 +112,9 @@ const staticApi = {
         price, online: !!s[5], sale: saleOf(si), wholesale: /סיטונא/.test(s[2]),
       });
     }
-    // המחיר החציוני בסניפי הרשת (מייצג סניף רגיל, ולא סניף זול במיוחד כמו באילת)
+    // כל הארץ: בלי אילת, שבה אין מע"מ והמחיר לא מייצג (אלא אם המוצר נמכר רק שם)
+    if (!near && stores.some((s) => s.city !== "אילת")) stores.splice(0, stores.length, ...stores.filter((s) => s.city !== "אילת"));
+    // המחיר החציוני בסניפי הרשת (מייצג סניף רגיל, ולא סניף זול במיוחד)
     for (const [c, list] of unknown) {
       const u = list.sort((a, b) => a.price - b.price)[Math.floor((list.length - 1) / 2)];
       // יש רשימת סניפים מהאתר הרשמי של הרשת: הסניף הקרוב אליי, עם מרחק וניווט (המחיר כמעט אחיד בכל סניפי הרשת)
