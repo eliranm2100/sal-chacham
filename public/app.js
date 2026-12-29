@@ -2082,7 +2082,7 @@ async function viewStatus() {
   const warn = late.length ? `<div class="card" style="padding:14px 16px;margin-bottom:14px;border:2px solid var(--accent);background:var(--accent-soft)">
       <b>⚠️ ${late.length === 1 ? "רשת אחת לא התעדכנה" : `${late.length} רשתות לא התעדכנו`} בשעות האחרונות</b>
       <div class="muted" style="margin-top:4px">${late.slice(0, 8).map((c) => `${esc(c.name)} (${c.last_ok ? ago(c.last_ok) : "אף פעם"})`).join(" · ")}${late.length > 8 ? " ועוד" : ""}.
-      המחירים שלהן באתר הם מהעדכון האחרון שהצליח, וייתכן שהשתנו מאז.</div>
+      ${late.length === 1 ? "המחירים שלה באתר הם מהעדכון האחרון שהצליח, וייתכן שהשתנו מאז." : "המחירים שלהן באתר הם מהעדכון האחרון שהצליח, וייתכן שהשתנו מאז."}</div>
       ${home.length && homeH >= 3 ? `<div class="muted" style="margin-top:6px">🏠 ${home.length} מהרשתות (${home.map((c) => esc(c.name)).join(", ")}) נשאבות מהמחשב הביתי, כי הן חוסמות גישה מחו"ל. העדכון שלהן מחכה שהמחשב יהיה דלוק ומחובר.</div>` : ""}
     </div>` : "";
   $("#stRows").innerHTML = warn + st.chains.map((c, i) => {
