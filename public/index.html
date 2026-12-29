@@ -4,6 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>זול בסל · השוואת מחירים בסופר</title>
+  <script>
+    // השפה נקבעת לפני שהדף מצויר: ?lang= בכתובת, או הבחירה מהתפריט
+    (function () {
+      var d = document.documentElement, l = new URLSearchParams(location.search).get("lang"), ok = /^(he|ru|fr|ar|en)$/;
+      try { if (ok.test(l)) localStorage.setItem("lang", l); else l = localStorage.getItem("lang"); } catch (e) {}
+      if (!ok.test(l) || l === "he") return;
+      d.lang = l; d.dir = l === "ar" ? "rtl" : "ltr"; d.classList.add("tr-wait");
+    })();
+  </script>
   <meta name="theme-color" content="#fbfaf5">
   <link rel="icon" href="icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -21,6 +30,12 @@
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://eliranm2100.github.io/sal-chacham/">
+  <link rel="alternate" hreflang="he" href="https://eliranm2100.github.io/sal-chacham/">
+  <link rel="alternate" hreflang="ru" href="https://eliranm2100.github.io/sal-chacham/ru/">
+  <link rel="alternate" hreflang="fr" href="https://eliranm2100.github.io/sal-chacham/fr/">
+  <link rel="alternate" hreflang="ar" href="https://eliranm2100.github.io/sal-chacham/ar/">
+  <link rel="alternate" hreflang="en" href="https://eliranm2100.github.io/sal-chacham/en/">
+  <link rel="alternate" hreflang="x-default" href="https://eliranm2100.github.io/sal-chacham/">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600;700;800&family=Secular+One&family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -36,7 +51,7 @@
     </button>
     <a class="logo" href="#/" aria-label="דף הבית">
       <span class="logo-mark"><svg viewBox="60 85 392 316" width="24" height="24" aria-hidden="true"><path d="M158 205a98 98 0 0 1 196 0" fill="none" stroke="currentColor" stroke-width="26"/><path fill="currentColor" fill-rule="evenodd" d="M77 205h358v31h-23l-33 153H133L100 236H77zM186 256l8 102h22l-8-102zM245 256v102h22V256zM304 256l-8 102h22l8-102z"/></svg></span>
-      <span class="logo-text">זול <b>בסל</b></span>
+      <span class="logo-text he-only">זול <b>בסל</b></span><span class="logo-text tr-only">Zol <b>BaSal</b></span>
     </a>
     <nav class="top-links" aria-label="ניווט">
       <a href="#/deals" data-nav="deals">🔥 מבצעים</a>
@@ -56,26 +71,29 @@
 
   <!-- התפריט: כל הדפים במקום אחד, כדי שהמסך הראשי יישאר נקי -->
   <nav class="menu" id="menu" aria-label="תפריט" hidden>
-    <p class="menu-h">חוסכים יותר</p>
-    <a href="prices/deals.html"><span>🔥</span>המבצעים הכי חזקים היום</a>
-    <a href="prices/week.html" id="menuWeek" hidden><span>📈</span>מה התייקר השבוע</a>
-    <a href="prices/report.html"><span>📊</span>מדד זול בסל החודשי</a>
-    <a href="prices/chains.html"><span>🏆</span>איזו רשת הכי זולה</a>
-    <a href="prices/vs/index.html"><span>⚖️</span>רשת מול רשת</a>
-    <a href="prices/basket/basic.html"><span>🧺</span>כמה עולה הסל (בסיסי, שבת, חגים)</a>
-    <a href="prices/index.html#cities"><span>📍</span>הסופר הכי זול בעיר שלי</a>
-    <a href="prices/index.html"><span>📚</span>מחירון לפי קטגוריות</a>
-    <a href="prices/guide/index.html"><span>💡</span>מדריכי חיסכון</a>
-    <a href="prices/recipe/index.html"><span>🍲</span>מתכונים עם מחיר</a>
-    <a href="game.html"><span>🎮</span>נחשו את המחיר</a>
-    <a href="https://t.me/salchacham" target="_blank" rel="noopener"><span>📣</span>מבצעי היום בטלגרם (הודעה אחת בבוקר)</a>
+    <p class="menu-h he-only">חוסכים יותר</p>
+    <a href="./" id="menuLang" class="tr-only"><span>🏆</span>מחירים ושאלות נפוצות</a>
+    <a class="he-only" href="prices/deals.html"><span>🔥</span>המבצעים הכי חזקים היום</a>
+    <a class="he-only" href="prices/week.html" id="menuWeek" hidden><span>📈</span>מה התייקר השבוע</a>
+    <a class="he-only" href="prices/report.html"><span>📊</span>מדד זול בסל החודשי</a>
+    <a class="he-only" href="prices/chains.html"><span>🏆</span>איזו רשת הכי זולה</a>
+    <a class="he-only" href="prices/vs/index.html"><span>⚖️</span>רשת מול רשת</a>
+    <a class="he-only" href="prices/basket/basic.html"><span>🧺</span>כמה עולה הסל (בסיסי, שבת, חגים)</a>
+    <a class="he-only" href="prices/index.html#cities"><span>📍</span>הסופר הכי זול בעיר שלי</a>
+    <a class="he-only" href="prices/index.html"><span>📚</span>מחירון לפי קטגוריות</a>
+    <a class="he-only" href="prices/guide/index.html"><span>💡</span>מדריכי חיסכון</a>
+    <a class="he-only" href="prices/recipe/index.html"><span>🍲</span>מתכונים עם מחיר</a>
+    <a class="he-only" href="game.html"><span>🎮</span>נחשו את המחיר</a>
+    <a class="he-only" href="https://t.me/salchacham" target="_blank" rel="noopener"><span>📣</span>מבצעי היום בטלגרם (הודעה אחת בבוקר)</a>
     <p class="menu-h">באפליקציה</p>
     <a href="#/"><span>🏠</span>חיפוש והשוואה</a>
     <a href="#/deals"><span>🏷️</span>מבצעים באזור שלי</a>
     <a href="#/fav" id="menuFav"><span>⭐</span>מוצרים במעקב</a>
     <a href="#/status"><span>📡</span>מצב הרשתות</a>
+    <p class="menu-h">שפה</p>
+    <div class="menu-small langs" id="langs" data-he><button type="button" data-lang="he" lang="he">עברית</button><button type="button" data-lang="ru" lang="ru">Русский</button><button type="button" data-lang="ar" lang="ar">العربية</button><button type="button" data-lang="fr" lang="fr">Français</button><button type="button" data-lang="en" lang="en">English</button></div>
     <p class="menu-h">מידע</p>
-    <div class="menu-small"><a href="faq.html">שאלות נפוצות</a><a href="#/terms">תקנון</a><a href="#/privacy">פרטיות</a><a href="#/access">נגישות</a><a href="about.html">מי אנחנו 🎬</a><a href="contact.html">צור קשר</a></div>
+    <div class="menu-small"><a href="faq.html" class="he-only">שאלות נפוצות</a><a href="#/terms">תקנון</a><a href="#/privacy">פרטיות</a><a href="#/access">נגישות</a><a href="about.html">מי אנחנו 🎬</a><a href="contact.html">צור קשר</a></div>
   </nav>
   <div class="menu-scrim" id="menuScrim" hidden></div>
 

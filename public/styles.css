@@ -326,7 +326,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 16px 80px; min-height: 70vh
 .rad.on small { color: rgba(255,255,255,.85); }
 .loc-near { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; font-size: 13px; color: var(--muted); margin-bottom: 16px; min-height: 1.5em; animation: fadeUp .3s var(--ease); }
 .loc-near span { background: var(--surface-2); padding: 2px 8px; border-radius: 999px; color: var(--text); }
-.loc-near small { color: var(--muted); }
+.loc-near small { color: var(--muted); unicode-bidi: isolate; }
 .loc-links { display: flex; justify-content: center; gap: 6px; margin-top: 8px; }
 .r-km { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 600; color: var(--muted); background: var(--surface-2); padding: 2px 8px; border-radius: 999px; }
 @media (max-width: 420px) { .radii { grid-template-columns: repeat(2, 1fr); } }
@@ -893,3 +893,22 @@ h1, h2, .section-title, .logo-text { font-family: var(--display); font-weight: 4
 .shelf small { color: var(--muted); font-size: 12px; }
 :root[data-theme="dark"] .shelf-wrap { background: #1d2620; }
 :root[data-theme="dark"] .shelf b { color: var(--brand); }
+
+/* ---------- שפות ---------- */
+html.tr-wait body { visibility: hidden; }
+html:not([lang=he]) .he-only, html[lang=he] .tr-only { display: none !important; }
+.langs button { padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: none; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+.langs button[aria-pressed=true] { background: var(--text); color: var(--bg); }
+html[lang=ru], html[lang=ar] { --display: "Rubik", system-ui, sans-serif; }
+html[lang=ru] body, html[lang=ar] body { font-family: "Rubik", system-ui, sans-serif; }
+html[lang=ru] :is(h1, h2, .section-title, .logo-text), html[lang=ar] :is(h1, h2, .section-title, .logo-text) { font-weight: 700; }
+[dir=ltr] .cart-count { left: auto; right: -6px; }
+[dir=ltr] .drawer { left: auto; right: 0; transform: translateX(105%); }
+[dir=ltr] .drawer.open { transform: none; }
+[dir=ltr] .a11y-btn, [dir=ltr] .a11y-panel { left: auto; right: 14px; }
+[dir=ltr] .row:hover { transform: translateX(3px); }
+@media (max-width: 640px) {
+  html:not([lang=he]) .row { grid-template-columns: 36px minmax(0, 1fr) auto; }
+  html:not([lang=he]) .r-price { max-width: 110px; }
+  html:not([lang=he]) .r-main { overflow-wrap: anywhere; }
+}

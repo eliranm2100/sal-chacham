@@ -1,0 +1,126 @@
+# מילות חיפוש: עברית|English|Русский|Français|العربية  (כמה צורות: מופרדות בפסיק)
+חלב|milk|молоко,молока|lait|حليب
+לחם|bread|хлеб,хлеба|pain|خبز
+לחמניות|buns,rolls|булочки,булочка|petits pains|خبز همبرغر
+פיתות|pita,pitas|пита,питы|pita|خبز عربي,بيتا
+חלה|challah|хала|hallah,halla|حلا
+ביצים|eggs,egg|яйца,яйцо,яиц|oeufs,œufs,oeuf,œuf|بيض
+חמאה|butter|масло сливочное,сливочное масло|beurre|زبدة
+מרגרינה|margarine|маргарин|margarine|مرغرين
+גבינה|cheese|сыр|fromage|جبنة,جبن
+גבינה צהובה|yellow cheese|желтый сыр,жёлтый сыр,твердый сыр|fromage jaune|جبنة صفراء
+גבינה לבנה|white cheese|белый сыр|fromage blanc|جبنة بيضاء
+קוטג'|cottage,cottage cheese|творог,коттедж|cottage|كوتج
+בולגרית|bulgarian cheese|брынза,болгарский сыр|fromage bulgare|جبنة بلغارية
+מוצרלה|mozzarella|моцарелла|mozzarella|موزاريلا
+יוגורט|yogurt,yoghurt|йогурт|yaourt,yogourt|لبن,زبادي
+שמנת|cream|сливки|crème,creme|قشطة,كريمة
+שמנת חמוצה|sour cream|сметана|crème aigre,crème fraîche|كريمة حامضة
+קפיר|kefir|кефир|kéfir,kefir|كفير
+לבנה|labneh|лабане,лабнэ|labneh,labné|لبنة
+מעדן|dessert,pudding|пудинг,десерт|dessert|مهلبية
+גלידה|ice cream|мороженое|glace|بوظة,ايس كريم
+אורז|rice|рис|riz|أرز,رز
+פסטה|pasta|паста,макароны|pâtes,pates|معكرونة,باستا
+ספגטי|spaghetti|спагетти|spaghetti|سباغيتي
+קמח|flour|мука|farine|طحين,دقيق
+סוכר|sugar|сахар|sucre|سكر
+מלח|salt|соль|sel|ملح
+פלפל שחור|black pepper|черный перец,чёрный перец|poivre|فلفل أسود
+שמן|oil|масло,растительное масло|huile|زيت
+שמן זית|olive oil|оливковое масло|huile d'olive|زيت زيتون
+שמן קנולה|canola oil|масло канолы,рапсовое масло|huile de colza|زيت كانولا
+שמן חמניות|sunflower oil|подсолнечное масло|huile de tournesol|زيت دوار الشمس
+חומץ|vinegar|уксус|vinaigre|خل
+קטשופ|ketchup|кетчуп|ketchup|كاتشب
+מיונז|mayonnaise,mayo|майонез|mayonnaise|مايونيز
+חרדל|mustard|горчица|moutarde|خردل
+חומוס|hummus|хумус|houmous|حمص
+טחינה|tahini|тахини,тхина,тахина|tahini,tahina|طحينة
+טונה|tuna|тунец|thon|تونا,تونة
+תירס|corn|кукуруза|maïs,mais|ذرة
+זיתים|olives|оливки,маслины|olives|زيتون
+עדשים|lentils|чечевица|lentilles|عدس
+שעועית|beans|фасоль|haricots|فاصوليا
+גריסים|groats,barley|перловка|orge|جريش
+כוסמת|buckwheat|гречка,гречневая крупа|sarrasin|حنطة سوداء
+שיבולת שועל|oats,oatmeal|овсянка,овсяные хлопья|avoine,flocons d'avoine|شوفان
+קוסקוס|couscous|кускус|couscous|كسكس
+בורגול|bulgur|булгур|boulgour|برغل
+דגני בוקר|cereal,cereals|хлопья,сухой завтрак|céréales,cereales|حبوب الفطور,كورن فليكس
+קפה|coffee|кофе|café,cafe|قهوة
+קפה נמס|instant coffee|растворимый кофе|café soluble|نسكافيه,قهوة سريعة
+תה|tea|чай|thé,the vert|شاي
+קקאו|cocoa|какао|cacao|كاكاو
+מיץ|juice|сок|jus|عصير
+מים|water|вода|eau|ماء,مياه
+מים מינרליים|mineral water|минеральная вода|eau minérale|مياه معدنية
+סודה|soda water|газировка,газированная вода|eau gazeuse|صودا
+קולה|cola,coke|кола|coca|كولا
+בירה|beer|пиво|bière,biere|بيرة
+יין|wine|вино|vin|نبيذ
+וודקה|vodka|водка|vodka|فودكا
+דבש|honey|мед,мёд|miel|عسل
+ריבה|jam|варенье,джем|confiture|مربى
+שוקולד|chocolate|шоколад|chocolat|شوكولاتة,شوكولا
+ממרח שוקולד|chocolate spread|шоколадная паста|pâte à tartiner|شوكولاتة دهن
+עוגיות|cookies,biscuits|печенье|biscuits,gâteaux secs|بسكويت,كعك
+וופלים|wafers|вафли|gaufrettes|ويفر
+חטיף|snack,snacks|снеки,снек|snack|تسالي
+צ'יפס|chips,crisps|чипсы|chips|شيبس
+פופקורן|popcorn|попкорн|popcorn|بوشار,فشار
+במבה|bamba|бамба|bamba|بامبا
+אגוזים|nuts|орехи|noix|مكسرات,جوز
+שקדים|almonds|миндаль|amandes|لوز
+בוטנים|peanuts|арахис|cacahuètes|فستق,فول سوداني
+קרקרים|crackers|крекеры,крекер|crackers|كراكر
+עוף|chicken|курица,курицу|poulet|دجاج
+חזה עוף|chicken breast|куриная грудка,куриное филе|blanc de poulet|صدر دجاج
+בשר טחון|ground beef,minced meat|фарш|viande hachée|لحم مفروم
+בשר|meat,beef|мясо|viande|لحم,لحمة
+נקניק|sausage,salami|колбаса|saucisson|نقانق
+נקניקיות|hot dogs,frankfurters|сосиски|saucisses|هوت دوغ
+שניצל|schnitzel|шницель|escalope|شنيتسل
+המבורגר|hamburger,burger|гамбургер,бургер|hamburger,burger|همبرغر
+דג|fish|рыба|poisson|سمك
+סלמון|salmon|лосось,семга,сёмга|saumon|سلمون
+הרינג|herring|селедка,сельдь,селёдка|hareng|رنجة
+טופו|tofu|тофу|tofu|توفو
+פיצה|pizza|пицца|pizza|بيتزا
+כיסונים|dumplings|пельмени,вареники|raviolis|عجين محشو
+אפונה|peas|горошек,горох|petits pois|بازيلاء
+ירקות קפואים|frozen vegetables|замороженные овощи|légumes surgelés|خضار مجمدة
+עגבניות|tomatoes,tomato|помидоры,помидор|tomates,tomate|بندورة,طماطم
+מלפפונים|cucumbers,cucumber|огурцы,огурец|concombre,concombres|خيار
+תפוחי אדמה|potatoes,potato|картошка,картофель|pommes de terre|بطاطا,بطاطس
+בצל|onion,onions|лук|oignon,oignons|بصل
+שום|garlic|чеснок|ail|ثوم
+גזר|carrot,carrots|морковь,морковка|carotte,carottes|جزر
+כרוב|cabbage|капуста|chou|ملفوف
+בננות|bananas,banana|бананы,банан|bananes,banane|موز
+תפוחים|apples,apple|яблоки,яблоко|pommes,pomme|تفاح
+תפוזים|oranges,orange|апельсины,апельсин|oranges,orange|برتقال
+לימון|lemon|лимон|citron|ليمون
+אבוקדו|avocado|авокадо|avocat|أفوكادو
+רסק עגבניות|tomato paste|томатная паста|concentré de tomate|معجون بندورة,رب البندورة
+אבקת מרק|soup powder,bouillon|бульон,суп|bouillon,soupe|شوربة,مرق
+נייר טואלט|toilet paper|туалетная бумага|papier toilette,papier hygiénique|ورق تواليت,ورق حمام
+מגבות נייר|paper towels|бумажные полотенца|essuie-tout,sopalin|ورق مطبخ
+טישו|tissues|салфетки|mouchoirs|محارم
+חיתולים|diapers,nappies|подгузники,памперсы|couches|حفاضات,حفاظات
+מגבונים|wipes|влажные салфетки|lingettes|مناديل مبللة
+תחליף חלב|formula,baby formula|детская смесь,смесь|lait infantile|حليب أطفال
+שמפו|shampoo|шампунь|shampoing,shampooing|شامبو
+מרכך שיער|conditioner|кондиционер для волос|après-shampoing|بلسم
+סבון|soap|мыло|savon|صابون
+משחת שיניים|toothpaste|зубная паста|dentifrice|معجون أسنان
+מברשת שיניים|toothbrush|зубная щетка,зубная щётка|brosse à dents|فرشاة أسنان
+דאודורנט|deodorant|дезодорант|déodorant,deodorant|مزيل عرق
+אבקת כביסה|laundry detergent,washing powder|стиральный порошок,порошок|lessive|مسحوق غسيل
+מרכך כביסה|fabric softener|кондиционер для белья|adoucissant|منعم غسيل
+נוזל כלים|dish soap|средство для посуды|liquide vaisselle|سائل جلي
+אקונומיקה|bleach|отбеливатель|javel,eau de javel|كلور,مبيض
+שקיות אשפה|trash bags,garbage bags|мешки для мусора|sacs poubelle|أكياس قمامة
+אוכל לחתולים|cat food|корм для кошек|nourriture pour chat|طعام قطط
+אוכל לכלבים|dog food|корм для собак|nourriture pour chien|طعام كلاب
+ללא גלוטן|gluten free|без глютена|sans gluten|خالي من الغلوتين

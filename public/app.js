@@ -2,6 +2,7 @@ import { toITM, fromITM } from "./itm.js";
 import { TERMS, PRIVACY, FAMILY_PRIVACY, ACCESS } from "./legal.js";
 import { createFamily, familyOn } from "./family.js";
 import { shareDeal } from "./share-image.js";
+import { lang, LOCALES, t as tr, toHebrew, setLang } from "./i18n.js";
 
 // ---------- helpers ----------
 const $ = (s, el = document) => el.querySelector(s);
@@ -85,7 +86,7 @@ const staticApi = {
     term = term.trim();
     if (!term) return { items: [] };
     // חיפוש חכם: שפה חופשית, כתיב שונה, אנגלית, כל השמות של המוצר בכל הרשתות
-    const hits = await ask({ op: "search", term, limit: all ? 1000 : 200 });
+    const hits = await ask({ op: "search", term: await toHebrew(term), limit: all ? 1000 : 200 });
     from = +from;
     const page = all ? hits : hits.slice(from, from + 20);
     return { items: page.map(fromRow), nextFrom: !all && hits.length > from + 20 ? from + 20 : null, total: hits.length };
@@ -206,6 +207,18 @@ function setupMenu() {
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !menu.hidden) { set(false); btn.focus(); } });
 }
 setupMenu();
+// ---------- שפה ----------
+$("#langs")?.addEventListener("click", (e) => { const b = e.target.closest("[data-lang]"); if (b) setLang(b.dataset.lang); });
+$(`#langs [data-lang="${lang}"]`)?.setAttribute("aria-pressed", "true");
+if (lang !== "he") $("#menuLang").href = `${lang}/`;
+// מי שהטלפון שלו ברוסית, צרפתית או ערבית ועוד לא בחר שפה, מקבל הצעה קטנה בעמוד הבית
+const LANG_OFFER = { ru: "Перейти на русский", fr: "Passer en français", ar: "الانتقال إلى العربية" };
+function langOffer() {
+  let picked = null;
+  try { picked = localStorage.getItem("lang"); } catch {}
+  const l = (navigator.language || "").slice(0, 2);
+  return !picked && LANG_OFFER[l] ? `<button type="button" class="ghost-btn" id="langOffer" lang="${l}" data-l="${l}">🌐 ${LANG_OFFER[l]}</button>` : "";
+}
 function setupA11y() {
   const btn = $("#a11yBtn"), panel = $("#a11yPanel");
   const draw = () => {
@@ -223,7 +236,7 @@ function setupA11y() {
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") panel.hidden = true; });
 }
 function viewLegal(html) {
-  app.innerHTML = `<article class="card access fade-up">${html}</article>`;
+  app.innerHTML = `${lang === "he" ? "" : `<p class="muted" style="margin-top:20px">המידע המשפטי מופיע בעברית, והנוסח העברי הוא הקובע.</p>`}<article class="card access fade-up" lang="he" dir="rtl" data-he>${html}</article>`;
   $("#wipeData")?.addEventListener("click", () => {
     try { localStorage.clear(); } catch {}
     caches?.keys().then((ks) => ks.forEach((k) => caches.delete(k))).catch(() => {});
@@ -463,7 +476,7 @@ function setupLoc() {
     let all;
     try { all = (await getCities()).map((c) => ({ ...c, label: c.city })); } catch (e) { return toast(e.message); }
     const t = norm(inp.value.trim());
-    items = t ? all.filter((c) => norm(c.city).includes(t)).sort((a, b) => norm(b.city).startsWith(t) - norm(a.city).startsWith(t)).slice(0, 40) : [ALL, ...all.slice(0, 40)];
+    items = t ? all.filter((c) => norm(c.city).includes(t) || norm(tr(c.city)).toLowerCase().includes(t.toLowerCase())).sort((a, b) => norm(b.city).startsWith(t) - norm(a.city).startsWith(t)).slice(0, 40) : [ALL, ...all.slice(0, 40)];
     active = items.length ? 0 : -1;
     draw();
   };
@@ -724,6 +737,7 @@ function viewHome() {
       <p class="fade-up" style="--i:1">חפשו מוצר, בנו סל, ונראה לכם באיזה סופר תשלמו הכי פחות. בלי בלגן.</p>
       ${searchHTML(true)}
       <div class="quick">${QUICK.map((q, i) => `<button class="chip" data-quick="${esc(q)}" style="--i:${i}">${esc(q)}</button>`).join("")}</div>
+      ${langOffer()}
     </section>
     <div id="fixedCard"></div>
     <div class="tools-row fade-up" style="--i:2">
@@ -748,6 +762,7 @@ function viewHome() {
     </section>`;
   setupSearch();
   showDropsBanner();
+  $("#langOffer")?.addEventListener("click", (e) => setLang(e.currentTarget.dataset.l));
   $("#homeVoice")?.addEventListener("click", voiceAdd);
   if (window.SAL_STATIC) { fixedBasketCard($("#fixedCard")); homeMore($("#homeMore")); }
 }
@@ -1996,7 +2011,7 @@ function voiceAdd() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return toast("הדפדפן הזה לא תומך בזיהוי דיבור. נסו בכרום או בספארי בטלפון.");
   const rec = new SR();
-  rec.lang = "he-IL"; rec.interimResults = false; rec.maxAlternatives = 1;
+  rec.lang = LOCALES[lang]; rec.interimResults = false; rec.maxAlternatives = 1;
   const dlg = document.createElement("dialog");
   dlg.className = "modal";
   dlg.innerHTML = `<div class="modal-inner"><div class="modal-emoji mic-pulse">🎙️</div><h2>מה להוסיף לסל?</h2><p class="muted">אמרו את המוצרים, למשל: "חלב, ביצים, לחם וגבינה צהובה"</p><div id="voiceOut"></div><button type="button" class="ghost-btn" id="voiceClose">סגירה</button></div>`;
@@ -2007,11 +2022,11 @@ function voiceAdd() {
   rec.onresult = async (e) => {
     const text = e.results[0][0].transcript;
     // פירוק לרשימה: פסיקים, "וגם", ו"ו" בתחילת מילה (לחם ו+גבינה)
-    const chunks = text.split(/,|\s+וגם\s+|\s+ו(?=[א-ת]{2,})/).map((s) => s.trim()).filter((s) => s.length > 1);
+    const chunks = text.split(/[,،]|\s+(?:וגם|and|и|et)\s+|\s+[וو](?=[א-ת\u0600-\u06ff]{2,})/).map((s) => s.trim()).filter((s) => s.length > 1);
     const out = dlg.querySelector("#voiceOut");
     out.innerHTML = `<p>שמענו: <b>${esc(text)}</b></p><div class="spin" style="margin:10px auto;border-color:var(--line);border-top-color:var(--brand)"></div>`;
     const found = [];
-    for (const c of chunks) { const r = (await ask({ op: "search", term: c, limit: 1 }).catch(() => []))[0]; if (r) found.push({ said: c, p: fromRow(r) }); }
+    for (const c of chunks) { const r = (await ask({ op: "search", term: await toHebrew(c), limit: 1 }).catch(() => []))[0]; if (r) found.push({ said: c, p: fromRow(r) }); }
     if (!found.length) { out.innerHTML = `<p>שמענו: <b>${esc(text)}</b></p><p class="muted">לא מצאנו מוצרים מתאימים. נסו שוב.</p>`; return; }
     out.innerHTML = `<p>שמענו: <b>${esc(text)}</b></p><div class="alert-list">${found.map((f, i) => `
       <label class="alert-item voice-item"><input type="checkbox" checked data-v="${i}">${img(f.p.image, "s-img", f.p.name)}
@@ -2195,7 +2210,7 @@ async function viewStatus() {
   app.querySelector(".res-head").insertAdjacentHTML("beforeend", `<span class="count">${fresh} מתוך ${st.chains.length} רשתות עודכנו ביממה האחרונה · ${st.prices.toLocaleString("he-IL")} מחירים · ${(st.products || 0).toLocaleString("he-IL")} מוצרים</span>`);
   const warn = late.length ? `<div class="card" style="padding:14px 16px;margin-bottom:14px;border:2px solid var(--accent);background:var(--accent-soft)">
       <b>⚠️ ${late.length === 1 ? "רשת אחת לא התעדכנה" : `${late.length} רשתות לא התעדכנו`} בשעות האחרונות</b>
-      <div class="muted" style="margin-top:4px">${late.slice(0, 8).map((c) => `${esc(c.name)} (${c.last_ok ? ago(c.last_ok) : "אף פעם"})`).join(" · ")}${late.length > 8 ? " ועוד" : ""}.
+      <div class="muted" style="margin-top:4px">${late.slice(0, 8).map((c) => `${esc(c.name)} (${c.last_ok ? ago(c.last_ok) : "אף פעם"})`).join(" · ")}${late.length > 8 ? " · ועוד" : ""}.
       ${late.length === 1 ? "המחירים שלה באתר הם מהעדכון האחרון שהצליח, וייתכן שהשתנו מאז." : "המחירים שלהן באתר הם מהעדכון האחרון שהצליח, וייתכן שהשתנו מאז."}</div>
       ${home.length && homeH >= 3 ? `<div class="muted" style="margin-top:6px">🕒 ${home.length} מהרשתות (${home.map((c) => esc(c.name)).join(", ")}) מתעדכנות בתדירות נמוכה יותר, ולכן המחירים בהן עשויים להיות מלפני כמה שעות או יותר.</div>` : ""}
     </div>` : "";

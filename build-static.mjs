@@ -19,6 +19,7 @@ import { loadStoreGeo } from "./lib/store-geo.mjs";
 import { loadChainImages } from "./lib/chain-images.mjs";
 import { createSeo } from "./lib/seo-pages.mjs";
 import { weekMoves } from "./lib/history.mjs";
+import "./tools/i18n.mjs"; // מעדכן את public/i18n לפני ההעתקה
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const OUT = join(HERE, "dist");

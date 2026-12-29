@@ -1,0 +1,584 @@
+# עברית|English|Русский|Français|العربية   ({} = כל ערך; אחרי שינוי: node tools/i18n.mjs)
+זול בסל|Zol BaSal|Zol BaSal|Zol BaSal|Zol BaSal
+זול בסל · השוואת מחירים בסופר|Zol BaSal · Supermarket price comparison|Zol BaSal · Сравнение цен в супермаркетах|Zol BaSal · Comparateur de prix des supermarchés|Zol BaSal · مقارنة أسعار السوبرماركت
+השוואת מחירים בסופר|Supermarket price comparison|Сравнение цен в супермаркетах|Comparateur de prix des supermarchés|مقارنة أسعار السوبرماركت
+דילוג לתוכן|Skip to content|К содержанию|Aller au contenu|تخطَّ إلى المحتوى
+תפריט|Menu|Меню|Menu|القائمة
+דף הבית|Home page|Главная|Accueil|الصفحة الرئيسية
+ניווט|Navigation|Навигация|Navigation|التنقل
+ניווט ראשי|Main navigation|Главная навигация|Navigation principale|التنقل الرئيسي
+מבצעים|Deals|Акции|Promos|عروض
+במעקב|Watching|Слежу|Suivis|المتابَعة
+מצב הרשתות|Chain status|Статус сетей|État des enseignes|حالة الشبكات
+התקנה|Install|Установить|Installer|تثبيت
+בחרו עיר|Choose a city|Выберите город|Choisir une ville|اختاروا مدينة
+הסל שלי|My basket|Моя корзина|Mon panier|سلتي
+חוסכים יותר|Save more|Экономьте больше|Économiser plus|وفّروا أكثر
+המבצעים הכי חזקים היום|Today's best deals|Лучшие акции сегодня|Les meilleures promos du jour|أقوى عروض اليوم
+באפליקציה|In the app|В приложении|Dans l'appli|في التطبيق
+חיפוש והשוואה|Search and compare|Поиск и сравнение|Rechercher et comparer|بحث ومقارنة
+מבצעים באזור שלי|Deals near me|Акции рядом со мной|Promos près de chez moi|عروض في منطقتي
+מוצרים במעקב|Watched products|Товары, за которыми я слежу|Produits suivis|منتجات أتابعها
+מידע|Information|Информация|Informations|معلومات
+שאלות נפוצות|FAQ|Частые вопросы|FAQ|أسئلة شائعة
+תקנון|Terms|Условия|Conditions|الشروط
+פרטיות|Privacy|Конфиденциальность|Confidentialité|الخصوصية
+נגישות|Accessibility|Доступность|Accessibilité|إتاحة الوصول
+מי אנחנו|About us|О нас|Qui sommes-nous|من نحن
+צור קשר|Contact|Контакты|Contact|اتصل بنا
+תפריט נגישות|Accessibility menu|Меню доступности|Menu d'accessibilité|قائمة إتاحة الوصول
+סגירה|Close|Закрыть|Fermer|إغلاق
+שפה|Language|Язык|Langue|اللغة
+עוד באתר (בעברית)|More on the site (in Hebrew|Ещё на сайте (на иврите|Plus sur le site (en hébreu|المزيد في الموقع (بالعبرية
+המידע המשפטי מופיע בעברית, והנוסח העברי הוא הקובע|Legal information is shown in Hebrew, and the Hebrew text is the binding version|Юридическая информация приведена на иврите; обязательную силу имеет текст на иврите|Les informations juridiques sont en hébreu, et seul le texte hébreu fait foi|المعلومات القانونية معروضة بالعبرية، والنص العبري هو المُلزِم
+איפה אתם עושים קניות|Where do you shop|Где вы делаете покупки|Où faites-vous vos courses|أين تتسوّقون
+בחרו עיר, ואחר כך כמה רחוק אתם מוכנים לנסוע.|Choose a city, then how far you are willing to drive|Выберите город, а затем расстояние, которое вы готовы проехать|Choisissez une ville, puis la distance que vous êtes prêt à parcourir|اختاروا مدينة، ثم المسافة التي تقبلون قطعها
+לפי המיקום שלי|Use my location|По моему местоположению|Utiliser ma position|حسب موقعي
+הקלידו שם עיר או יישוב|Type a city or town|Введите город или посёлок|Saisissez une ville|اكتبوا اسم مدينة أو بلدة
+כמה רחוק מ|How far from|Как далеко от|À quelle distance de|كم يبعد عن
+נראה לכם את הסניפים בכל היישובים בטווח (בקו אווירי).|We will show branches in every town within range (straight-line distance|Покажем магазины во всех населённых пунктах в радиусе (по прямой|Nous afficherons les magasins de toutes les villes dans ce rayon (à vol d'oiseau|سنعرض الفروع في كل البلدات ضمن النطاق (بخط مستقيم
+הצגת מחירים|Show prices|Показать цены|Afficher les prix|عرض الأسعار
+החלפת עיר|Change city|Сменить город|Changer de ville|تغيير المدينة
+כל הארץ|All Israel|Весь Израиль|Tout Israël|كل البلاد
+כל הסניפים של כל הרשתות|every branch of every chain|все магазины всех сетей|tous les magasins de toutes les enseignes|كل فروع كل الشبكات
+בית|Home|Главная|Accueil|الرئيسية
+הסל|Basket|Корзина|Panier|السلة
+אזור|Area|Район|Zone|المنطقة
+מידע משפטי|Legal information|Юридическая информация|Informations juridiques|معلومات قانونية
+תקנון ותנאי שימוש|Terms of use|Условия использования|Conditions d'utilisation|شروط الاستخدام
+מדיניות פרטיות|Privacy policy|Политика конфиденциальности|Politique de confidentialité|سياسة الخصوصية
+הצהרת נגישות|Accessibility statement|Заявление о доступности|Déclaration d'accessibilité|بيان إتاحة الوصول
+ל-100 גרם|per 100 g|за 100 г|les 100 g|لكل 100 غم
+ל-100 מ"ל|per 100 ml|за 100 мл|les 100 ml|لكل 100 مل
+{} ל-100 גרם|{} per 100 g|{} за 100 г|{} les 100 g|{} لكل 100 غم
+{} ל-100 מ"ל|{} per 100 ml|{} за 100 мл|{} les 100 ml|{} لكل 100 مل
+ליחידה|each|за штуку|l'unité|للوحدة
+לק"ג|per kg|за кг|le kg|للكيلو
+ק"מ|km|км|km|كم
+{} + {} ק"מ|{} + {} km|{} + {} км|{} + {} km|{} + {} كم
+באזור שלי ({} ק"מ|near me ({} km|рядом со мной ({} км|près de moi ({} km|في منطقتي ({} كم
+באזור שלי|near me|рядом со мной|près de moi|في منطقتي
+המיקום שלי|My location|Моё местоположение|Ma position|موقعي
+המיקום שלך (ליד {})|your location (near {})|вашего местоположения (рядом: {})|votre position (près de {})|موقعكم (قرب {})
+שגיאה|Error|Ошибка|Erreur|خطأ
+שגיאה בטעינת הנתונים|Could not load the data|Не удалось загрузить данные|Impossible de charger les données|تعذّر تحميل البيانات
+זול בסל הותקן|Zol BaSal is installed|Zol BaSal установлено|Zol BaSal est installé|تم تثبيت Zol BaSal
+מיקום הסניפים לא פורסם|Branch locations not published|Адреса магазинов не опубликованы|Adresses des magasins non publiées|لم تُنشر مواقع الفروع
+המחיר הנפוץ בסניפי הרשת ({} סניפים). הרשת לא מפרסמת את כתובות הסניפים שלה|Typical price across the chain ({} branches). The chain does not publish its branch addresses|Типичная цена в сети ({} магазинов). Сеть не публикует адреса магазинов|Prix courant dans l'enseigne ({} magasins). L'enseigne ne publie pas les adresses de ses magasins|السعر الشائع في الشبكة ({} فرع). الشبكة لا تنشر عناوين فروعها
+תינוקות|Baby|Детские товары|Bébé|الأطفال الرضّع
+חיות מחמד|Pets|Для животных|Animaux|الحيوانات الأليفة
+ניקיון ונייר|Cleaning and paper|Уборка и бумага|Entretien et papier|تنظيف وورق
+טיפוח ופארם|Personal care|Уход и аптека|Hygiène et beauté|عناية وصيدلية
+יין ואלכוהול|Wine and alcohol|Вино и алкоголь|Vins et alcools|نبيذ وكحول
+פירות וירקות|Fruit and vegetables|Фрукты и овощи|Fruits et légumes|فواكه وخضار
+משקאות|Drinks|Напитки|Boissons|مشروبات
+חלב, גבינות וביצים|Dairy and eggs|Молоко, сыры и яйца|Lait, fromages et œufs|حليب وأجبان وبيض
+בשר, עוף ודגים|Meat, chicken and fish|Мясо, птица и рыба|Viande, volaille et poisson|لحوم ودواجن وأسماك
+קפואים|Frozen food|Заморозка|Surgelés|مجمّدات
+חטיפים וממתקים|Snacks and sweets|Снеки и сладости|Snacks et confiseries|تسالٍ وحلويات
+לחם ומאפים|Bread and bakery|Хлеб и выпечка|Pain et viennoiseries|خبز ومخبوزات
+מכולת ושימורים|Groceries and canned food|Бакалея и консервы|Épicerie et conserves|بقالة ومعلّبات
+מצב כהה|Dark mode|Тёмная тема|Mode sombre|الوضع الداكن
+הגדלת טקסט|Larger text|Крупный текст|Agrandir le texte|تكبير النص
+ניגודיות גבוהה|High contrast|Высокий контраст|Contraste élevé|تباين عالٍ
+הדגשת קישורים|Highlight links|Выделить ссылки|Souligner les liens|إبراز الروابط
+עצירת אנימציות|Stop animations|Отключить анимацию|Arrêter les animations|إيقاف الحركة
+גופן קריא|Readable font|Простой шрифт|Police lisible|خط مقروء
+איפוס|Reset|Сбросить|Réinitialiser|إعادة ضبط
+כל הנתונים נמחקו מהמכשיר|All data was deleted from this device|Все данные удалены с устройства|Toutes les données ont été supprimées de l'appareil|حُذفت كل البيانات من الجهاز
+במעקב! נודיע לכם כשהמחיר יורד או כשיש מבצע|Watching! We will tell you when the price drops or there is a deal|Слежу! Сообщим, когда цена снизится или появится акция|Suivi ! Nous vous préviendrons si le prix baisse ou en cas de promo|تتم المتابعة! سنخبركم عند انخفاض السعر أو وجود عرض
+הוסר מהמעקב|No longer watching|Больше не слежу|Suivi arrêté|أزيل من المتابعة
+הקישור הועתק|Link copied|Ссылка скопирована|Lien copié|نُسخ الرابط
+לא הצלחנו לשתף|Could not share|Не удалось поделиться|Partage impossible|تعذّرت المشاركة
+המועדונים שלי|My loyalty clubs|Мои клубные карты|Mes cartes de fidélité|نوادي العملاء الخاصة بي
+מבצעי מועדון יחושבו רק ברשתות שבהן אתם חברים. בשאר הרשתות נציג את המחיר הרגיל.|Club deals count only at chains where you are a member. Elsewhere we show the regular price|Клубные акции учитываются только в сетях, где у вас есть карта. В остальных показываем обычную цену|Les promos de fidélité ne comptent que dans les enseignes dont vous êtes membre. Ailleurs, nous affichons le prix normal|تُحسب عروض النادي فقط في الشبكات التي أنتم أعضاء فيها. في باقي الشبكات نعرض السعر العادي
+סימון הכל|Select all|Выбрать все|Tout cocher|تحديد الكل
+ניקוי הכל|Clear all|Снять все|Tout décocher|مسح الكل
+שמירה|Save|Сохранить|Enregistrer|حفظ
+כל מבצעי המועדון (ברירת מחדל|All club deals (default|Все клубные акции (по умолчанию|Toutes les promos de fidélité (par défaut|كل عروض النوادي (افتراضي
+המועדונים נשמרו|Clubs saved|Клубы сохранены|Cartes enregistrées|حُفظت النوادي
+כל המועדונים|All clubs|Все клубы|Toutes les cartes|كل النوادي
+מועדונים|Clubs|Клубы|Cartes|النوادي
+ניווט ב-Waze אל {}|Navigate with Waze to {}|Маршрут в Waze: {}|Itinéraire Waze vers {}|التوجّه عبر Waze إلى {}
+ניווט במפות Google אל {}|Navigate with Google Maps to {}|Маршрут в Google Картах: {}|Itinéraire Google Maps vers {}|التوجّه عبر خرائط Google إلى {}
+מפות|Maps|Карты|Maps|خرائط
+רק בעיר|This city only|Только в городе|Cette ville seulement|في المدينة فقط
+סניפים|branches|магазинов|magasins|فرع
+סניף|Branch|Магазин|Magasin|فرع
+יישובים|towns|нас. пунктов|villes|بلدة
+כולל|Includes|Включая|Comprend|يشمل
+ועוד {}|and {} more|и ещё {}|et {} de plus|و-{} غيرها
+אין לנו מיקום מדויק ליישוב הזה, לכן מוצגים רק הסניפים שבו.|We have no exact location for this town, so only its own branches are shown|У нас нет точных координат этого пункта, поэтому показаны только магазины в нём|Nous n'avons pas la position exacte de cette ville : seuls ses magasins sont affichés|لا نملك موقعًا دقيقًا لهذه البلدة، لذلك تظهر فروعها فقط
+המיקום חסום. בהגדרות האייפון: פרטיות ← שירותי מיקום ← Safari ← 'בזמן השימוש', ואז נסו שוב.|Location is blocked. On iPhone open Settings, Privacy, Location Services, Safari, 'While Using', then try again|Геолокация заблокирована. На iPhone: Настройки, Конфиденциальность, Службы геолокации, Safari, «При использовании», затем попробуйте снова|La localisation est bloquée. Sur iPhone : Réglages, Confidentialité, Service de localisation, Safari, « Lorsque l'app est active », puis réessayez|الموقع محظور. في إعدادات الآيفون: الخصوصية، خدمات الموقع، Safari، 'أثناء الاستخدام'، ثم حاولوا مجددًا
+המיקום חסום. לחצו על סמל המנעול ליד כתובת האתר ← הרשאות ← מיקום ← 'אפשר', ואז נסו שוב.|Location is blocked. Tap the lock icon next to the address, then Permissions, Location, Allow, and try again|Геолокация заблокирована. Нажмите на замок рядом с адресом сайта, затем Разрешения, Геоданные, Разрешить, и попробуйте снова|La localisation est bloquée. Touchez le cadenas près de l'adresse, puis Autorisations, Position, Autoriser, et réessayez|الموقع محظور. اضغطوا على رمز القفل بجانب العنوان، ثم الأذونات، الموقع، السماح، وحاولوا مجددًا
+הדפדפן לא תומך באיתור מיקום. בחרו עיר מהרשימה.|This browser cannot find your location. Choose a city from the list|Браузер не поддерживает геолокацию. Выберите город из списка|Ce navigateur ne permet pas la localisation. Choisissez une ville dans la liste|المتصفح لا يدعم تحديد الموقع. اختاروا مدينة من القائمة
+לא הצלחנו לאתר את המיקום (אולי ה-GPS כבוי). הדליקו מיקום בטלפון ונסו שוב, או בחרו עיר.|We could not find your location (GPS may be off). Turn on location and try again, or choose a city|Не удалось определить местоположение (возможно, GPS выключен). Включите геолокацию и попробуйте снова или выберите город|Position introuvable (le GPS est peut-être désactivé). Activez la localisation et réessayez, ou choisissez une ville|تعذّر تحديد الموقع (قد يكون GPS مطفأ). شغّلوا الموقع وحاولوا مجددًا أو اختاروا مدينة
+המיקום עודכן|Location updated|Местоположение обновлено|Position mise à jour|تم تحديث الموقع
+מציג מחירים {}|Showing prices {}|Показаны цены {}|Prix affichés {}|عرض الأسعار {}
+מציג מחירים בכל הארץ|Showing prices for all Israel|Показаны цены по всему Израилю|Prix affichés pour tout Israël|عرض الأسعار في كل البلاد
+רשתות|chains|сетей|enseignes|شبكة
+לא מצאנו סניפים בעיר הזו. נסו עיר אחרת.|No branches found in this city. Try another one|В этом городе магазинов не найдено. Попробуйте другой|Aucun magasin trouvé dans cette ville. Essayez-en une autre|لم نجد فروعًا في هذه المدينة. جرّبوا مدينة أخرى
+מאתר את המיקום שלך|Finding your location|Определяю местоположение|Recherche de votre position|جارٍ تحديد موقعكم
+נראה שאתם מחוץ לישראל. בחרו עיר מהרשימה.|You seem to be outside Israel. Choose a city from the list|Похоже, вы не в Израиле. Выберите город из списка|Vous semblez être hors d'Israël. Choisissez une ville dans la liste|يبدو أنكم خارج إسرائيل. اختاروا مدينة من القائمة
+{} נוסף לסל|{} added to the basket|{} добавлено в корзину|{} ajouté au panier|{} أضيف إلى السلة
+נוסף לסל|added to the basket|добавлено в корзину|ajouté au panier|أضيف إلى السلة
+הסל ריק|The basket is empty|Корзина пуста|Le panier est vide|السلة فارغة
+חפשו מוצרים ולחצו על ＋ כדי להוסיף|Search for products and tap ＋ to add them|Найдите товары и нажмите ＋, чтобы добавить|Cherchez des produits et touchez ＋ pour les ajouter|ابحثوا عن منتجات واضغطوا ＋ للإضافة
+הסרה|Remove|Удалить|Retirer|إزالة
+איפה הכי זול לקנות את הסל? ({} מוצרים|Where is my basket cheapest? ({} items|Где моя корзина дешевле всего? ({} товаров|Où mon panier est-il le moins cher ? ({} produits|أين سلتي أرخص؟ ({} منتجات
+מצב קנייה|Shopping mode|Режим покупок|Mode courses|وضع التسوّق
+הרשימות שלי|My lists|Мои списки|Mes listes|قوائمي
+הוספה בקול|Add by voice|Добавить голосом|Ajout vocal|إضافة بالصوت
+סריקת קבלה|Scan a receipt|Скан чека|Scanner un ticket|مسح إيصال
+וואטסאפ|WhatsApp|WhatsApp|WhatsApp|واتساب
+שיתוף|Share|Поделиться|Partager|مشاركة
+ריקון הסל|Empty the basket|Очистить корзину|Vider le panier|إفراغ السلة
+מחיר מפוקח|Regulated prices|Регулируемые цены|Prix réglementés|أسعار مُراقَبة
+חלב|Milk|Молоко|Lait|حليب
+לחם אחיד|Standard bread|Стандартный хлеб|Pain standard|خبز موحّد
+ביצים L|Eggs L|Яйца L|Œufs L|بيض L
+במבה|Bamba|Бамба|Bamba|بامبا
+קוטג|Cottage cheese|Творог «Коттедж»|Cottage|كوتج
+קפה נמס|Instant coffee|Растворимый кофе|Café soluble|قهوة سريعة الذوبان
+שמן קנולה|Canola oil|Масло канолы|Huile de colza|زيت كانولا
+פסטה|Pasta|Паста|Pâtes|معكرونة
+אורז|Rice|Рис|Riz|أرز
+נייר טואלט|Toilet paper|Туалетная бумага|Papier toilette|ورق حمّام
+חיפוש מוצר: אפשר לכתוב חופשי, שם, מותג או ברקוד|Search for a product by name, brand or barcode|Поиск товара по названию, бренду или штрихкоду|Rechercher un produit par nom, marque ou code-barres|ابحثوا عن منتج بالاسم أو الماركة أو الباركود
+מה קונים היום? אפשר לכתוב חופשי, שם, מותג או ברקוד|What are you buying? Name, brand or barcode|Что покупаем? Название, бренд или штрихкод|Qu'achetez-vous ? Nom, marque ou code-barres|ماذا تشترون اليوم؟ اسم أو ماركة أو باركود
+מה קונים היום? אפשר לכתוב חופשי, שם, מותג או ברקוד|What are you buying? Name, brand or barcode|Что покупаем? Название, бренд или штрихкод|Qu'achetez-vous ? Nom, marque ou code-barres|ماذا تشترون اليوم؟ اسم أو ماركة أو باركود
+מה קונים היום|What are you buying today|Что покупаем сегодня|Qu'achetez-vous aujourd'hui|ماذا تشترون اليوم
+סריקת ברקוד במצלמה|Scan a barcode with the camera|Сканировать штрихкод камерой|Scanner un code-barres avec l'appareil photo|مسح الباركود بالكاميرا
+סריקת ברקוד|Scan a barcode|Скан штрихкода|Scanner un code-barres|مسح باركود
+חיפוש|Search|Найти|Rechercher|بحث
+לא מצאנו מוצרים עבור|No products found for|Ничего не найдено по запросу|Aucun produit trouvé pour|لم نجد منتجات لـ
+לא מצאנו מוצרים עבור {}|No products found for {}|Ничего не найдено по запросу {}|Aucun produit trouvé pour {}|لم نجد منتجات لـ {}
+נסו מילה אחרת, שם מותג או ברקוד|Try another word, a brand or a barcode|Попробуйте другое слово, бренд или штрихкод|Essayez un autre mot, une marque ou un code-barres|جرّبوا كلمة أخرى أو ماركة أو باركود
+הוספה לסל|Add to basket|В корзину|Ajouter au panier|أضف إلى السلة
+הצגת כל {} התוצאות|Show all {} results|Показать все результаты ({}|Afficher les {} résultats|عرض كل النتائج ({}
+הצגת כל {} הסניפים|Show all {} branches|Показать все магазины ({}|Afficher les {} magasins|عرض كل الفروع ({}
+איפה הכי|Where is it|Где всего|Où est-ce le|أين
+זול|cheapest|дешевле|moins cher|الأرخص
+היום|today|сегодня|aujourd'hui|اليوم
+חפשו מוצר, בנו סל, ונראה לכם באיזה סופר תשלמו הכי פחות. בלי בלגן.|Search for a product, build a basket, and see which supermarket charges the least|Найдите товар, соберите корзину и узнайте, в каком супермаркете вы заплатите меньше всего|Cherchez un produit, remplissez un panier et voyez quel supermarché est le moins cher|ابحثوا عن منتج، كوّنوا سلة، وسنعرض لكم أي سوبرماركت هو الأرخص
+כמה חסכתי|My savings|Моя экономия|Mes économies|كم وفّرت
+המציאות של היום|Today's bargains|Находки дня|Les bonnes affaires du jour|لُقطات اليوم
+המציאות|Bargains|Находки|Bonnes affaires|لُقطات
+המציאות {}|Bargains {}|Находки {}|Bonnes affaires {}|لُقطات {}
+המבצעים עם ההנחה הכי גדולה באזור שלכם, מתעדכן כל שעה|The biggest discounts in your area, updated every hour|Самые большие скидки в вашем районе, обновляется каждый час|Les plus grosses remises près de chez vous, mises à jour chaque heure|أكبر التخفيضات في منطقتكم، يُحدَّث كل ساعة
+לכל המבצעים|All deals|Все акции|Toutes les promos|كل العروض
+בוחרים אזור|Choose an area|Выберите район|Choisissez une zone|اختاروا المنطقة
+עיר או רחוב, ומקבלים את כל הסניפים באזור.|Pick a city and see every branch in the area|Укажите город и увидите все магазины рядом|Indiquez une ville et voyez tous les magasins du secteur|حدّدوا مدينة وستظهر كل الفروع في المنطقة
+מחפשים מוצר|Search for a product|Найдите товар|Cherchez un produit|ابحثوا عن منتج
+רואים מיד את הסניף הכי זול, כולל מבצעים.|See the cheapest branch right away, deals included|Сразу видно самый дешёвый магазин, с учётом акций|Voyez tout de suite le magasin le moins cher, promos comprises|سترون فورًا الفرع الأرخص، شاملًا العروض
+בונים סל|Build a basket|Соберите корзину|Remplissez un panier|كوّنوا سلة
+מוסיפים מוצרים ומשנים כמויות בלחיצה.|Add products and change quantities with a tap|Добавляйте товары и меняйте количество одним касанием|Ajoutez des produits et changez les quantités d'un geste|أضيفوا منتجات وغيّروا الكميات بضغطة
+יודעים לאן ללכת|Know where to go|Узнайте, куда идти|Sachez où aller|اعرفوا إلى أين تذهبون
+דירוג של הסופרים לפי מחיר הסל כולו.|Supermarkets ranked by the price of the whole basket|Рейтинг супермаркетов по цене всей корзины|Les supermarchés classés selon le prix du panier entier|ترتيب السوبرماركت حسب سعر السلة كلها
+מתחילים מסל מוכן|Start from a ready basket|Начните с готовой корзины|Partez d'un panier tout prêt|ابدأوا من سلة جاهزة
+סל בסיסי|Basic basket|Базовая корзина|Panier de base|سلة أساسية
+סל ארוחת בוקר|Breakfast basket|Корзина для завтрака|Panier petit-déjeuner|سلة الفطور
+סל לערב סרט|Movie night basket|Корзина для киновечера|Panier soirée ciné|سلة سهرة فيلم
+סל ניקיון לבית|Cleaning basket|Корзина для уборки|Panier ménage|سلة تنظيف البيت
+סל לשבת|Shabbat basket|Корзина на шаббат|Panier de Chabbat|سلة السبت
+סל על האש|Barbecue basket|Корзина для барбекю|Panier barbecue|سلة الشواء
+סל לתינוק|Baby basket|Корзина для малыша|Panier bébé|سلة الرضيع
+מחירים מהמדף|Prices from the shelf|Цены с полки|Prix en rayon|أسعار من الرف
+המחיר הכי נמוך בארץ|lowest price in Israel|самая низкая цена в Израиле|prix le plus bas d'Israël|أقل سعر في البلاد
+קונים לפי קטגוריה|Shop by category|Покупки по категориям|Acheter par catégorie|تسوّقوا حسب الفئة
+מ-{}|from {}|от {}|dès {}|من {}
+עד {}|up to {}|до {}|jusqu'à {}|حتى {}
+{} ב{}|{} in {}|{} в {}|{} à {}|{} في {}
+מוצרים|items|товаров|produits|منتجات
+מוצר אחד|1 item|1 товар|1 produit|منتج واحد
+לסל|To basket|В корзину|Au panier|إلى السلة
+תוצאות עבור|Results for|Результаты по запросу|Résultats pour|نتائج البحث عن
+תוצאות עבור {}|Results for {}|Результаты по запросу {}|Résultats pour {}|نتائج البحث عن {}
+הכי מתאים|Best match|По релевантности|Pertinence|الأكثر ملاءمة
+מחיר|Price|Цена|Prix|السعر
+הכי נפוץ|Most common|Популярные|Les plus répandus|الأكثر شيوعًا
+יצרן|Manufacturer|Производитель|Fabricant|المصنّع
+כל הרשתות|All chains|Все сети|Toutes les enseignes|كل الشبكات
+תזונה|Diet|Питание|Régime|تغذية
+חזרה|Back|Назад|Retour|رجوع
+מחירים ב|Prices in|Цены|Prix à|الأسعار في
+מחירים ב: {}|Prices in: {}|Цены: {}|Prix à : {}|الأسعار في: {}
+השוואה בין הרשתות|Compare the chains|Сравнение сетей|Comparer les enseignes|مقارنة بين الشبكات
+היסטוריית מחירים|Price history|История цен|Historique des prix|تاريخ الأسعار
+כל הסניפים|All branches|Все магазины|Tous les magasins|كل الفروع
+סינון לפי עיר, רחוב או שם סניף|Filter by city, street or branch name|Фильтр по городу, улице или магазину|Filtrer par ville, rue ou magasin|تصفية حسب المدينة أو الشارع أو الفرع
+לפי מחיר|By price|По цене|Par prix|حسب السعر
+לפי עיר|By city|По городу|Par ville|حسب المدينة
+לפי מרחק|By distance|По расстоянию|Par distance|حسب المسافة
+ללא אונליין|Without online|Без онлайн|Sans les sites en ligne|بدون أونلاين
+אונליין|Online|Онлайн|En ligne|أونلاين
+נמכר ב-{} רשתות|Sold at {} chains|Продаётся в {} сетях|Vendu dans {} enseignes|يُباع في {} شبكات
+ברקוד|Barcode|Штрихкод|Code-barres|باركود
+העתקה|Copy|Копировать|Copier|نسخ
+הברקוד הועתק|Barcode copied|Штрихкод скопирован|Code-barres copié|نُسخ الباركود
+איך הרשתות קוראות למוצר|What the chains call this product|Как сети называют этот товар|Comment les enseignes nomment ce produit|كيف تسمّي الشبكات هذا المنتج
+במעקב מחיר|Watching price|Слежу за ценой|Prix suivi|متابعة السعر مفعّلة
+מעקב מחיר|Watch price|Следить за ценой|Suivre le prix|متابعة السعر
+לא נמצאו מחירים למוצר הזה|No prices found for this product|Цены на этот товар не найдены|Aucun prix trouvé pour ce produit|لم نجد أسعارًا لهذا المنتج
+לא נמצאו מחירים למוצר הזה {}|No prices found for this product {}|Цены на этот товар не найдены {}|Aucun prix trouvé pour ce produit {}|لم نجد أسعارًا لهذا المنتج {}
+הכי זול|Cheapest|Дешевле всего|Le moins cher|الأرخص
+הכי זול ב{}|Cheapest in {}|Дешевле всего: {}|Le moins cher à {}|الأرخص في {}
+ממוצע|Average|Средняя|Moyenne|المعدّل
+הכי יקר|Most expensive|Дороже всего|Le plus cher|الأغلى
+חיסכון אפשרי|Possible saving|Возможная экономия|Économie possible|توفير ممكن
+בעיר|in the city|в городе|dans la ville|في المدينة
+מבצע|Deal|Акция|Promo|عرض
+פרטים|details|подробнее|détails|تفاصيل
+יח|units|шт|unités|وحدات
+מותנה ב-{}|conditional on {}|при условии: {}|sous condition : {}|مشروط بـ {}
+לחברי מועדון|Club members|Для членов клуба|Membres du club|لأعضاء النادي
+מועדון|Club|Клуб|Club|نادي
+במבצע|On sale|По акции|En promo|في العرض
+{} ליח|{} each|{} за шт|{} l'unité|{} للوحدة
+אין סניפים שמתאימים לסינון.|No branches match the filter|Нет магазинов, подходящих под фильтр|Aucun magasin ne correspond au filtre|لا توجد فروع تطابق التصفية
+הסל עדיין ריק|The basket is still empty|Корзина пока пуста|Le panier est encore vide|السلة ما زالت فارغة
+הוסיפו מוצרים ונמצא לכם את הסופר הכי משתלם.|Add products and we will find the best supermarket for you|Добавьте товары, и мы найдём самый выгодный супермаркет|Ajoutez des produits et nous trouverons le supermarché le plus avantageux|أضيفوا منتجات وسنجد لكم السوبرماركت الأوفر
+לחיפוש מוצרים|Search for products|К поиску товаров|Chercher des produits|البحث عن منتجات
+חזרה לחיפוש|Back to search|Назад к поиску|Retour à la recherche|رجوع إلى البحث
+משווים {} מוצרים בכל הסופרים {}|Comparing {} items in every supermarket {}|Сравниваем {} товаров во всех супермаркетах {}|Comparaison de {} produits dans tous les supermarchés {}|نقارن {} منتجات في كل السوبرماركت {}
+משווים {} מוצרים בכל הסופרים|Comparing {} items in every supermarket|Сравниваем {} товаров во всех супермаркетах|Comparaison de {} produits dans tous les supermarchés|نقارن {} منتجات في كل السوبرماركت
+{} מתוך {}|{} of {}|{} из {}|{} sur {}|{} من {}
+מחפש מוצרים דומים למקרה שמשהו חסר בסניף|Looking for similar products in case something is missing|Подбираю похожие товары на случай, если чего-то нет в магазине|Recherche de produits similaires au cas où un article manquerait|نبحث عن منتجات مشابهة في حال نقص شيء في الفرع
+מחפש מוצרים דומים|Looking for similar products|Подбираю похожие товары|Recherche de produits similaires|نبحث عن منتجات مشابهة
+כ-{} ק"מ|about {} km|около {} км|environ {} km|حوالي {} كم
+חסר|Missing|Нет в наличии|Manquant|ناقص
+חסר {}|Missing {}|Нет: {}|Manque {}|ينقص {}
+הוחלפו {}|{} replaced|Заменено: {}|{} remplacés|استُبدل {}
+איפה הכי משתלם לקנות את הסל|Where your basket costs least|Где выгоднее купить корзину|Où votre panier revient le moins cher|أين سلتكم هي الأوفر
+עריכת הסל|Edit basket|Изменить корзину|Modifier le panier|تعديل السلة
+רק סניפים עם כל המוצרים|Only branches with every item|Только магазины со всеми товарами|Seulement les magasins ayant tout|فقط الفروع التي فيها كل المنتجات
+סניף אחד לכל רשת|One branch per chain|Один магазин от каждой сети|Un magasin par enseigne|فرع واحد لكل شبكة
+כולל אונליין|Include online|С онлайн-магазинами|Avec les sites en ligne|يشمل الأونلاين
+כשמוצר חסר בסניף, נכניס במקומו את המוצר הכי דומה שיש בו|If an item is missing at a branch, we use the most similar one it sells|Если товара нет в магазине, подставим самый похожий|Si un produit manque, nous prenons le plus proche vendu dans ce magasin|إذا نقص منتج في الفرع نضع مكانه أقرب منتج مشابه
+החלפה במוצר דומה כשחסר|Replace missing items with similar ones|Заменять отсутствующие похожими|Remplacer les produits manquants|استبدال الناقص بمنتج مشابه
+חסרים {} מוצרים (מחושבים לפי המחיר המקובל באזור|{} items missing (counted at the usual local price|Нет {} товаров (учтены по обычной цене в районе|{} produits manquants (comptés au prix habituel du secteur|ينقص {} منتجات (محسوبة بالسعر الشائع في المنطقة
+יש הכל, עם החלפות|Has everything, with replacements|Есть всё, с заменами|Tout y est, avec remplacements|كل شيء متوفر مع بدائل
+מוכרים שם את כל המוצרים|Sells every item|Есть все товары|Vend tous les produits|يبيع كل المنتجات
+בסופר הכי משתלם תחסכו|At the best supermarket you save|В самом выгодном супермаркете вы сэкономите|Au supermarché le plus avantageux, vous économisez|في السوبرماركت الأوفر ستوفّرون
+לעומת הסניף היקר ביותר באזור ({})|compared with the most expensive branch in the area ({})|по сравнению с самым дорогим магазином в районе ({})|par rapport au magasin le plus cher du secteur ({})|مقارنة بأغلى فرع في المنطقة ({})
+ואם תפצלו בין כמה סופרים, הסל יעלה {}|If you split it between supermarkets, the basket costs {}|Если разделить покупку между магазинами, корзина обойдётся в {}|En répartissant entre plusieurs supermarchés, le panier revient à {}|وإذا قسّمتم الشراء بين عدة متاجر، ستكلّف السلة {}
+במקום הראשון ({}): {} מוצרים זהים לקבלה עולים שם {}, ושילמתם עליהם {}|First place ({}): {} items identical to your receipt cost {} there, and you paid {}|На первом месте ({}): {} товаров из чека стоят там {}, а вы заплатили {}|En tête ({}) : {} produits identiques à votre ticket y coûtent {}, et vous avez payé {}|في المركز الأول ({}): {} منتجات مطابقة للإيصال تكلّف هناك {}، ودفعتم {}
+מוצרים הוחלפו במוצר דומה|items replaced with a similar one|товаров заменено похожими|produits remplacés par un produit similaire|منتجات استُبدلت بمنتج مشابه
+חסרים חושבו לפי המחיר הממוצע באזור|missing items counted at the average local price|отсутствующие учтены по средней цене в районе|produits manquants comptés au prix moyen du secteur|الناقصة حُسبت بمعدّل السعر في المنطقة
+בקבלה שילמתם|On the receipt you paid|По чеку вы заплатили|Sur le ticket, vous avez payé|دفعتم في الإيصال
+על {} מוצרים|for {} items|за {} товаров|pour {} produits|على {} منتجات
+חיסכון של {}|a saving of {}|экономия {}|une économie de {}|توفير {}
+שילמתם מחיר טוב! באף סניף באזור אותם מוצרים לא זולים יותר.|You paid a good price! No branch in the area sells the same items for less|Вы заплатили хорошую цену! Ни в одном магазине района эти товары не дешевле|Bon prix ! Aucun magasin du secteur ne vend ces produits moins cher|دفعتم سعرًا جيدًا! لا يوجد فرع في المنطقة يبيع المنتجات نفسها بأقل
+ואם קונים כל מוצר בסניף הזול ביותר באזור: {} במקום {} (חיסכון של {})|And if each item is bought at its cheapest local branch: {} instead of {} (a saving of {})|А если каждый товар купить в самом дешёвом магазине района: {} вместо {} (экономия {})|Et en achetant chaque produit au magasin le moins cher : {} au lieu de {} (une économie de {})|وإذا اشتريتم كل منتج من أرخص فرع في المنطقة: {} بدل {} (توفير {})
+טיפ: קנייה בשני סניפים|Tip: shop at two branches|Совет: покупка в двух магазинах|Astuce : deux magasins|نصيحة: الشراء من فرعين
+טיפ|Tip|Совет|Astuce|نصيحة
+חוסכים עוד|saves another|экономит ещё|économise encore|توفير إضافي
+לעומת הסניף הזול ביותר|compared with the cheapest branch|по сравнению с самым дешёвым магазином|par rapport au magasin le moins cher|مقارنة بالفرع الأرخص
+סה"כ בשני הסניפים|Total at both branches|Итого в двух магазинах|Total des deux magasins|المجموع في الفرعين
+סה"כ|Total|Итого|Total|المجموع
+הסניף הכי משתלם של כל רשת{}לחיצה על רשת מציגה מה יש בה, מה הוחלף ומה חסר|The best branch of each chain{}Tap a chain to see what it has, what was replaced and what is missing|Самый выгодный магазин каждой сети{}Нажмите на сеть, чтобы увидеть, что есть, что заменено и чего нет|Le magasin le plus avantageux de chaque enseigne{}Touchez une enseigne pour voir ce qu'elle a, ce qui est remplacé et ce qui manque|الفرع الأوفر في كل شبكة{}اضغطوا على شبكة لرؤية المتوفر والمستبدل والناقص
+הצגת עוד סניפים ({} נוספים|Show more branches ({} more|Показать ещё магазины ({}|Afficher plus de magasins ({}|عرض المزيد من الفروع ({}
+לא נמצאו סניפים שמוכרים את המוצרים האלה|No branches sell these items|Нет магазинов, где продаются эти товары|Aucun magasin ne vend ces produits|لا توجد فروع تبيع هذه المنتجات
+נסו לבטל את הסינון או לבחור אזור רחב יותר.|Try removing the filter or choosing a wider area|Снимите фильтр или выберите район побольше|Retirez le filtre ou choisissez une zone plus large|جرّبوا إلغاء التصفية أو اختيار منطقة أوسع
+במקום|instead of|вместо|au lieu de|بدل
+במקום {}|instead of {}|вместо {}|au lieu de {}|بدل {}
+במקום: {} (לא נמכר בסניף)|instead of: {} (not sold here)|вместо: {} (здесь не продаётся)|au lieu de : {} (non vendu ici)|بدل: {} (لا يُباع في الفرع)
+חסר בסניף|Not at this branch|Нет в этом магазине|Absent de ce magasin|غير متوفر في الفرع
+לא נמכר בסניף|not sold at this branch|не продаётся в этом магазине|non vendu dans ce magasin|لا يُباع في الفرع
+קנייה בסניף הזה|Shop at this branch|Купить в этом магазине|Acheter dans ce magasin|الشراء من هذا الفرع
+עוד {} רשתות|{} more chains|Ещё {} сетей|{} autres enseignes|{} شبكات أخرى
+פחות|Less|Свернуть|Moins|أقل
+עוד|More|Ещё|Plus|المزيد
+מעבר בין עמודים|Page navigation|Переход по страницам|Pagination|التنقل بين الصفحات
+העמוד הקודם|Previous page|Предыдущая страница|Page précédente|الصفحة السابقة
+הקודם|Previous|Назад|Précédent|السابق
+העמוד הבא|Next page|Следующая страница|Page suivante|الصفحة التالية
+הבא|Next|Далее|Suivant|التالي
+עמוד|Page|Страница|Page|صفحة
+עמוד {} מתוך {}|Page {} of {}|Страница {} из {}|Page {} sur {}|صفحة {} من {}
+המבצעים עם ההנחה הגדולה ביותר, לפי קבצי המבצעים הרשמיים של הרשתות. מתעדכן כל שעה.|The biggest discounts, from the chains' official deal files. Updated every hour|Самые большие скидки по официальным файлам сетей. Обновляется каждый час|Les plus grosses remises, d'après les fichiers officiels des enseignes. Mis à jour chaque heure|أكبر التخفيضات حسب ملفات العروض الرسمية للشبكات. يُحدَّث كل ساعة
+הנחה הכי גדולה|Biggest discount|Самая большая скидка|Plus grosse remise|أكبر تخفيض
+חיסכון בשקלים|Biggest saving in ₪|Экономия в шекелях|Économie en shekels|التوفير بالشيكل
+לא מצאנו מבצעים חזקים באזור הזה כרגע|No strong deals in this area right now|Сейчас в этом районе нет больших акций|Pas de grosse promo dans ce secteur pour le moment|لا توجد عروض قوية في هذه المنطقة حاليًا
+נסו רדיוס גדול יותר או|Try a wider radius or|Увеличьте радиус или|Essayez un rayon plus large ou|جرّبوا نطاقًا أوسع أو
+נסו רדיוס גדול יותר|Try a wider radius|Увеличьте радиус|Essayez un rayon plus large|جرّبوا نطاقًا أوسع
+ב-{} סניפים|at {} branches|в {} магазинах|dans {} magasins|في {} فروع
+למשל|for example|например|par exemple|مثلًا
+חוסכים {}|save {}|экономия {}|économisez {}|توفير {}
+חוסכים|save|экономия|économisez|توفير
+שיתוף המבצע כתמונה|Share this deal as an image|Поделиться акцией картинкой|Partager la promo en image|مشاركة العرض كصورة
+שיתוף המבצע|Share this deal|Поделиться акцией|Partager la promo|مشاركة العرض
+בקנייה של {} יח|when buying {} units|при покупке {} шт|pour {} unités achetées|عند شراء {} وحدات
+מותנה בקנייה מעל {}|requires a purchase over {}|при покупке от {}|à partir de {} d'achat|مشروط بشراء فوق {}
+בקנייה מעל {}|on purchases over {}|при покупке от {}|à partir de {} d'achat|عند الشراء فوق {}
+תמונת המבצע נשמרה במכשיר|The deal image was saved|Картинка акции сохранена|L'image de la promo est enregistrée|حُفظت صورة العرض على الجهاز
+לא הצלחנו להכין את התמונה|Could not create the image|Не удалось создать картинку|Impossible de créer l'image|تعذّر إنشاء الصورة
+שמירת הסל הנוכחי ({} מוצרים) כרשימה|Save the current basket ({} items) as a list|Сохранить корзину ({} товаров) как список|Enregistrer le panier ({} produits) comme liste|حفظ السلة الحالية ({} منتجات) كقائمة
+שם הרשימה, למשל: קנייה שבועית|List name, for example: weekly shop|Название списка, например: на неделю|Nom de la liste, par exemple : courses de la semaine|اسم القائمة، مثلًا: مشتريات أسبوعية
+נשמרה {}|saved {}|сохранён {}|enregistrée {}|حُفظت {}
+הסל הקבוע: נבדוק כל שבוע איפה הכי זול|Regular basket: we check every week where it is cheapest|Постоянная корзина: каждую неделю проверяем, где дешевле|Panier habituel : chaque semaine, nous cherchons le moins cher|السلة الثابتة: نفحص كل أسبوع أين هي الأرخص
+מחיקה|Delete|Удалить|Supprimer|حذف
+עוד אין רשימות שמורות|No saved lists yet|Сохранённых списков пока нет|Aucune liste enregistrée|لا توجد قوائم محفوظة بعد
+בנו סל, תנו לו שם ושמרו. בפעם הבאה הוא יחכה לכם כאן בלחיצה אחת.|Build a basket, name it and save it. Next time it is one tap away|Соберите корзину, назовите и сохраните. В следующий раз она откроется одним касанием|Remplissez un panier, nommez-le et enregistrez-le. La prochaine fois, il sera à portée de main|كوّنوا سلة وسمّوها واحفظوها. في المرة القادمة ستجدونها هنا بضغطة واحدة
+רשימה נשמרה|List saved|Список сохранён|Liste enregistrée|حُفظت القائمة
+זה הסל הקבוע שלכם. בעמוד הבית תראו איפה הכי זול לקנות אותו|This is your regular basket. The home page shows where it is cheapest|Это ваша постоянная корзина. На главной видно, где она дешевле|C'est votre panier habituel. L'accueil indique où il est le moins cher|هذه سلتكم الثابتة. ستظهر في الصفحة الرئيسية أين هي الأرخص
+בוטל|Cancelled|Отменено|Annulé|أُلغي
+הרשימה נטענה לסל|The list was loaded into the basket|Список загружен в корзину|La liste est dans le panier|حُمّلت القائمة إلى السלה
+טיפ: בהשוואת הסל לחצו על סניף ואז|Tip: in the basket comparison tap a branch, then|Совет: в сравнении корзины нажмите на магазин, затем|Astuce : dans la comparaison, touchez un magasin, puis|نصيحة: في مقارنة السلة اضغطوا على فرع ثم
+כדי לראות את המחירים שלו כאן.|to see its prices here|чтобы видеть здесь его цены|pour voir ses prix ici|لرؤية أسعاره هنا
+בעגלה|In the cart|В тележке|Dans le chariot|في العربة
+לא בסניף|Not at this branch|Нет в магазине|Absent du magasin|غير موجود في الفرع
+שליחה בוואטסאפ|Send on WhatsApp|Отправить в WhatsApp|Envoyer sur WhatsApp|إرسال عبر واتساب
+התחלה מחדש|Start over|Начать заново|Recommencer|البدء من جديد
+סיימתי את הקנייה|I finished shopping|Я закончил покупки|J'ai fini mes courses|أنهيت التسوّق
+כל הכבוד! חסכתם {} בקנייה הזו|Well done! You saved {} on this shop|Отлично! Вы сэкономили {} на этой покупке|Bravo ! Vous avez économisé {} sur ces courses|أحسنتم! وفّرتم {} في هذه المشتريات
+הקנייה נשמרה|Shop saved|Покупка сохранена|Courses enregistrées|حُفظت المشتريات
+יש חדשות על מוצרים שאתם עוקבים אחריהם|News about products you watch|Есть новости о ваших товарах|Du nouveau sur vos produits suivis|أخبار عن منتجات تتابعونها
+לכל המוצרים במעקב|All watched products|Все отслеживаемые товары|Tous les produits suivis|كل المنتجات المتابَعة
+כשתיכנסו לאתר ומחיר ירד, תופיע הודעה גם במכשיר|When you open the site and a price has dropped, you will also get a device notification|Когда вы зайдёте на сайт и цена снизится, придёт уведомление|À votre visite, si un prix a baissé, une notification s'affichera|عند دخولكم الموقع وانخفاض سعر، سيظهر إشعار على الجهاز
+ההתראות לא אושרו. אפשר לשנות בהגדרות הדפדפן.|Notifications were not allowed. You can change this in the browser settings|Уведомления не разрешены. Это можно изменить в настройках браузера|Notifications refusées. Modifiable dans les réglages du navigateur|لم يُسمح بالإشعارات. يمكن تغيير ذلك في إعدادات المتصفح
+לצפייה|View|Смотреть|Voir|عرض
+כוונו את המצלמה לברקוד שעל המוצר|Point the camera at the barcode|Наведите камеру на штрихкод|Visez le code-barres du produit|وجّهوا الكاميرا إلى باركود المنتج
+צילום המוצר (גם בלי ברקוד|Photograph the product (works without a barcode|Сфотографировать товар (можно без штрихкода|Photographier le produit (même sans code-barres|تصوير المنتج (حتى بدون باركود
+או הקלידו את המספר שמתחת לברקוד|Or type the number under the barcode|Или введите цифры под штрихкодом|Ou saisissez le numéro sous le code-barres|أو اكتبوا الرقم أسفل الباركود
+לא מצאנו מוצר עם הברקוד {} באף רשת|No chain has a product with barcode {}|Ни в одной сети нет товара со штрихкодом {}|Aucune enseigne n'a de produit avec le code {}|لم نجد منتجًا بالباركود {} في أي شبكة
+אין גישה למצלמה. אפשר להקליד את מספר הברקוד למטה.|No camera access. You can type the barcode below|Нет доступа к камере. Введите штрихкод ниже|Pas d'accès à l'appareil photo. Saisissez le code ci-dessous|لا يوجد وصول إلى الكاميرا. يمكن كتابة الباركود أدناه
+הצילום שלכם|Your photo|Ваше фото|Votre photo|صورتكم
+מחפש ברקוד בתמונה|Looking for a barcode in the photo|Ищу штрихкод на фото|Recherche d'un code-barres sur la photo|نبحث عن باركود في الصورة
+קורא את הטקסט שעל האריזה… (בפעם הראשונה זה לוקח כמה שניות|Reading the text on the package… (the first time takes a few seconds|Читаю текст на упаковке… (в первый раз это займёт несколько секунд|Lecture du texte sur l'emballage… (la première fois prend quelques secondes|نقرأ النص على العبوة… (في المرة الأولى يستغرق بضع ثوانٍ
+קורא את הטקסט|Reading the text|Читаю текст|Lecture du texte|نقرأ النص
+לא הצלחנו לקרוא את התמונה. נסו לצלם שוב, קרוב יותר ובאור טוב.|We could not read the photo. Try again, closer and in good light|Не удалось распознать фото. Снимите ещё раз, ближе и при хорошем свете|Photo illisible. Réessayez de plus près, avec une bonne lumière|تعذّرت قراءة الصورة. صوّروا مجددًا عن قرب وبإضاءة جيدة
+זיהינו את המילים (אפשר לתקן וללחוץ Enter|Words we found (edit them and press Enter|Распознанные слова (можно исправить и нажать Enter|Mots reconnus (corrigez puis appuyez sur Entrée|الكلمات التي تعرّفنا عليها (يمكن التعديل والضغط على Enter
+החל מ-{}|from {}|от {}|dès {}|ابتداءً من {}
+לא מצאנו מוצר מתאים. נסו לתקן את המילים למעלה (למשל רק שם המותג והמוצר), או לצלם שוב מקרוב.|No matching product. Edit the words above (for example just brand and product), or take a closer photo|Подходящий товар не найден. Исправьте слова выше (например, только бренд и название) или снимите ближе|Aucun produit correspondant. Corrigez les mots ci-dessus (par exemple marque et produit), ou reprenez la photo de plus près|لم نجد منتجًا مناسبًا. عدّلوا الكلمات أعلاه (مثلًا الماركة واسم المنتج فقط)، أو صوّروا عن قرب
+צלמו קבלה מהסופר או העלו קבלה דיגיטלית (PDF), ונבנה לכם את אותו סל ונראה איפה הכי זול לקנות אותו באזור. הקריאה נעשית בטלפון, והקבלה לא נשלחת לשום מקום.|Photograph a supermarket receipt or upload a digital one (PDF). We rebuild the basket and show where it is cheapest nearby. It is read on your phone and is never sent anywhere|Сфотографируйте чек или загрузите цифровой (PDF). Мы соберём ту же корзину и покажем, где она дешевле рядом. Чек читается на телефоне и никуда не отправляется|Photographiez un ticket ou importez-le en PDF. Nous recréons le panier et montrons où il est le moins cher. La lecture se fait sur votre téléphone, le ticket n'est envoyé nulle part|صوّروا إيصالًا أو ارفعوا إيصالًا رقميًا (PDF)، وسنكوّن السلة نفسها ونعرض أين هي الأرخص في المنطقة. القراءة تتم على الهاتف ولا يُرسل الإيصال إلى أي مكان
+צילום קבלה|Photograph a receipt|Сфотографировать чек|Photographier un ticket|تصوير إيصال
+העלאת קבלה (PDF או תמונה|Upload a receipt (PDF or image|Загрузить чек (PDF или фото|Importer un ticket (PDF ou image|رفع إيصال (PDF أو صورة
+טיפ: קבלה דיגיטלית (PDF מה-SMS או מהמייל) נקראת הכי מדויק. בצילום: ישר, באור טוב, כשהקבלה ממלאת את המסך.|Tip: a digital receipt (PDF) is read most accurately. For a photo: straight, in good light, filling the screen|Совет: цифровой чек (PDF) читается точнее всего. Фото: ровно, при хорошем свете, во весь экран|Astuce : un ticket numérique (PDF) est lu le plus précisément. En photo : bien droit, bonne lumière, plein écran|نصيحة: الإيصال الرقمي (PDF) يُقرأ بأعلى دقة. عند التصوير: بشكل مستقيم وبإضاءة جيدة وبملء الشاشة
+הקבלה|The receipt|Чек|Le ticket|الإيصال
+קורא את הקבלה|Reading the receipt|Читаю чек|Lecture du ticket|نقرأ الإيصال
+לא הצלחנו לקרוא את הקובץ. נסו שוב, או צלמו את הקבלה.|We could not read the file. Try again or photograph the receipt|Не удалось прочитать файл. Попробуйте снова или сфотографируйте чек|Fichier illisible. Réessayez ou photographiez le ticket|تعذّرت قراءة الملف. حاولوا مجددًا أو صوّروا الإيصال
+לא זיהינו שורות מוצרים בקבלה|No product lines found on the receipt|В чеке не найдены строки с товарами|Aucune ligne de produit trouvée sur le ticket|لم نتعرّف على منتجات في الإيصال
+נסו לצלם שוב: ישר, קרוב יותר ובאור טוב.|Try again: straight, closer and in good light|Снимите ещё раз: ровно, ближе и при хорошем свете|Réessayez : bien droit, plus près, bonne lumière|صوّروا مجددًا: بشكل مستقيم وأقرب وبإضاءة جيدة
+מזהה {} מוצרים|Matching {} items|Распознаю {} товаров|Identification de {} produits|نتعرّف على {} منتجات
+זיהינו {} שורות, {} מהן הותאמו למוצרים|We found {} lines and matched {} to products|Найдено строк: {}, сопоставлено с товарами: {}|{} lignes trouvées, {} associées à des produits|تعرّفنا على {} أسطر، و{} منها طابقت منتجات
+סכום הקבלה: {}. אפשר לתקן כל התאמה|Receipt total: {}. You can correct any match|Сумма чека: {}. Любое совпадение можно исправить|Total du ticket : {}. Vous pouvez corriger chaque association|مجموع الإيصال: {}. يمكن تصحيح أي مطابقة
+המוצר המתאים לשורה {}|Product for line {}|Товар для строки {}|Produit pour la ligne {}|المنتج المناسب للسطر {}
+לא לכלול|Leave out|Не включать|Ne pas inclure|عدم الإدراج
+כמה הסל הזה עולה בסופרים אחרים|What does this basket cost elsewhere|Сколько эта корзина стоит в других магазинах|Combien coûte ce panier ailleurs|كم تكلّف هذه السلة في متاجر أخرى
+טוען את קורא הטקסט|Loading the text reader|Загружаю распознавание текста|Chargement du lecteur de texte|نحمّل قارئ النص
+טוען את קורא ה-PDF|Loading the PDF reader|Загружаю чтение PDF|Chargement du lecteur PDF|نحمّل قارئ PDF
+קורא עמוד {} מתוך {}|Reading page {} of {}|Читаю страницу {} из {}|Lecture de la page {} sur {}|نقرأ صفحة {} من {}
+ללא גלוטן|Gluten free|Без глютена|Sans gluten|خالٍ من الغلوتين
+טבעוני|Vegan|Веганское|Végan|نباتي صرف
+ללא סוכר|Sugar free|Без сахара|Sans sucre|بدون سكر
+ללא לקטוז|Lactose free|Без лактозы|Sans lactose|خالٍ من اللاكتوز
+אורגני|Organic|Органическое|Bio|عضوي
+למהדרין|Mehadrin kosher|Кошер меадрин|Casher Mehadrin|كوشير مهدرين
+דל שומן|Low fat|Низкожирное|Allégé|قليل الدسم
+עשיר בחלבון|High protein|Высокий белок|Riche en protéines|غني بالبروتين
+החודש|This month|В этом месяце|Ce mois-ci|هذا الشهر
+מאז שהתחלתם|Since you started|С начала|Depuis le début|منذ أن بدأتم
+קניות|shops|покупок|courses|مشتريات
+חיסכון בחצי השנה האחרונה|Savings over the last six months|Экономия за последние полгода|Économies des six derniers mois|التوفير في آخر ستة أشهر
+הקניות שלי|My shopping trips|Мои покупки|Mes courses|مشترياتي
+חסכתם {}|You saved {}|Вы сэкономили {}|Vous avez économisé {}|وفّرتم {}
+עוד אין קניות|No shopping trips yet|Покупок пока нет|Pas encore de courses|لا توجد مشتريات بعد
+השוו סל, בחרו|Compare a basket, choose|Сравните корзину, выберите|Comparez un panier, choisissez|قارنوا سلة، اختاروا
+ובסוף הקנייה לחצו|and at the end tap|и в конце нажмите|et à la fin touchez|وفي النهاية اضغطوا
+נחשב כמה חסכתם לעומת המחיר הממוצע באזור.|We work out what you saved against the average local price|Мы посчитаем экономию по сравнению со средней ценой в районе|Nous calculons votre économie par rapport au prix moyen du secteur|سنحسب كم وفّرتم مقارنة بمعدّل السعر في المنطقة
+הסל הקבוע שלך: {}|Your regular basket: {}|Ваша постоянная корзина: {}|Votre panier habituel : {}|سلتكم الثابتة: {}
+בודקים איפה הכי זול השבוע|Checking where it is cheapest this week|Проверяем, где дешевле на этой неделе|Recherche du moins cher cette semaine|نفحص أين الأرخص هذا الأسبوع
+הסל הקבוע שלך ({}) הכי זול השבוע ב{}|Your regular basket ({}) is cheapest this week at {}|Ваша постоянная корзина ({}) на этой неделе дешевле всего в {}|Votre panier habituel ({}) est le moins cher cette semaine chez {}|سلتكم الثابتة ({}) هي الأرخص هذا الأسبوع في {}
+לעומת הממוצע|compared with the average|по сравнению со средней ценой|par rapport à la moyenne|مقارنة بالمعدّل
+חוסכים {} לעומת הממוצע|save {} against the average|экономия {} по сравнению со средней ценой|{} de moins que la moyenne|توفير {} مقارنة بالمعدّل
+להשוואה|Compare|Сравнить|Comparer|للمقارنة
+מוצרים דומים|Similar products|Похожие товары|Produits similaires|منتجات مشابهة
+המחיר הזול בארץ|Lowest price in Israel|Самая низкая цена в Израиле|Prix le plus bas d'Israël|أرخص سعر في البلاد
+עדיין אין היסטוריה למוצר הזה. אנחנו שומרים את המחירים כל יום, והגרף יתמלא עם הזמן.|No history for this product yet. We save prices every day, so the chart will fill up|Истории пока нет. Мы сохраняем цены каждый день, и график постепенно заполнится|Pas encore d'historique. Nous enregistrons les prix chaque jour, le graphique se remplira|لا يوجد تاريخ لهذا المنتج بعد. نحفظ الأسعار يوميًا وسيمتلئ الرسم مع الوقت
+התחלנו לעקוב אחרי המחיר ב-{}. כרגע: הכי זול {}, ממוצע {}. בעוד כמה ימים יופיע כאן גרף|We started tracking this price on {}. Now: lowest {}, average {}. A chart will appear in a few days|Мы следим за ценой с {}. Сейчас: минимум {}, средняя {}. Через несколько дней появится график|Suivi du prix depuis le {}. Actuellement : plus bas {}, moyenne {}. Un graphique apparaîtra dans quelques jours|بدأنا متابعة السعر في {}. الآن: الأرخص {}، المعدّل {}. سيظهر رسم بياني خلال أيام
+הכי זול היום|Lowest today|Минимум сегодня|Le moins cher aujourd'hui|الأرخص اليوم
+הכי זול מאז {}|Lowest since {}|Минимум с {}|Le moins cher depuis le {}|الأرخص منذ {}
+ירד ב-{}|down {}|снизилась на {}|en baisse de {}|انخفض {}
+עלה ב-{}|up {}|выросла на {}|en hausse de {}|ارتفع {}
+ללא שינוי|No change|Без изменений|Sans changement|بدون تغيير
+גרף היסטוריית מחירים|Price history chart|График истории цен|Graphique de l'historique des prix|رسم تاريخ الأسعار
+המחיר הממוצע|Average price|Средняя цена|Prix moyen|السعر المتوسط
+מוצרים במעקב מחיר|Products with price watch|Товары под наблюдением|Produits au prix suivi|منتجات متابَعة السعر
+עוד אין מועדפים|Nothing watched yet|Пока ничего не отслеживается|Aucun produit suivi|لا توجد منتجات متابَعة بعد
+בדף של מוצר לחצו על|On a product page tap|На странице товара нажмите|Sur la page d'un produit, touchez|في صفحة المنتج اضغطوا
+בכל כניסה לאתר נבדוק אם המחיר ירד או שהמוצר נכנס למבצע, ונציג לכם הודעה.|On every visit we check whether the price dropped or a deal started, and let you know|При каждом посещении мы проверим, снизилась ли цена или появилась акция, и сообщим вам|À chaque visite, nous vérifions si le prix a baissé ou s'il y a une promo, et nous vous prévenons|في كل زيارة نفحص إن انخفض السعر أو بدأ عرض، ونُعلمكم
+מוצרים בסל|items in the basket|товаров в корзине|produits dans le panier|منتجات في السلة
+בשעה האחרונה|in the last hour|за последний час|dans la dernière heure|في الساعة الأخيرة
+לפני {} שעות|{} hours ago|{} ч назад|il y a {} heures|قبل {} ساعات
+לפני {} ימים|{} days ago|{} дн. назад|il y a {} jours|قبل {} أيام
+{} מתוך {} רשתות עודכנו ביממה האחרונה|{} of {} chains updated in the last day|{} из {} сетей обновились за сутки|{} enseignes sur {} mises à jour ces dernières 24 h|{} من {} شبكات حُدّثت في آخر 24 ساعة
+מחירים|prices|цен|prix|أسعار
+{} רשתות לא התעדכנו|{} chains not updated|{} сетей не обновились|{} enseignes non mises à jour|{} شبكات لم تُحدَّث
+רשתות לא התעדכנו|chains not updated|сетей не обновились|enseignes non mises à jour|شبكات لم تُحدَّث
+מתעדכן כל שעה|updated every hour|обновляется каждый час|mis à jour chaque heure|يُحدَّث كل ساعة
+עודכן {}|updated {}|обновлено {}|mis à jour le {}|حُدّث {}
+נתונים רשמיים מקבצי שקיפות המחירים של {} רשתות|Official data from the price transparency files of {} chains|Официальные данные из файлов прозрачности цен {} сетей|Données officielles des fichiers de transparence des prix de {} enseignes|بيانات رسمية من ملفات شفافية الأسعار لـ {} شبكات
+{} מהרשתות ({}) מתעדכנות בתדירות נמוכה יותר, ולכן המחירים בהן עשויים להיות מלפני כמה שעות או יותר|{} of the chains ({}) update less often, so their prices may be several hours old or more|{} сетей ({}) обновляются реже, поэтому их ценам может быть несколько часов или больше|{} enseignes ({}) se mettent à jour moins souvent, leurs prix peuvent dater de plusieurs heures ou plus|{} من الشبكات ({}) تُحدَّث بوتيرة أقل، لذلك قد تكون أسعارها قبل عدة ساعات أو أكثر
+המקור: הקבצים שכל רשת מחויבת לפרסם לפי חוק שקיפות המחירים|Source: the files every chain must publish under the price transparency law|Источник: файлы, которые каждая сеть обязана публиковать по закону о прозрачности цен|Source : les fichiers que chaque enseigne doit publier selon la loi sur la transparence des prix|المصدر: الملفات التي تلتزم كل شبكة بنشرها حسب قانون شفافية الأسعار
+האתר בודק עדכונים בערך כל חצי שעה.|The site checks for updates about every half hour|Сайт проверяет обновления примерно каждые полчаса|Le site vérifie les mises à jour environ toutes les demi-heures|يفحص الموقع التحديثات كل نصف ساعة تقريبًا
+נוספו {} מוצרים מהסל ששותף|{} items added from the shared basket|Добавлено {} товаров из общей корзины|{} produits ajoutés depuis le panier partagé|أضيف {} منتجات من السلة المشتركة
+טוען|Loading|Загрузка|Chargement|جارٍ التحميل
+שופרסל|Shufersal|Шуферсаль|Shufersal|شوفرسال
+סופר פארם|Super-Pharm|Супер-Фарм|Super-Pharm|سوبر فارم
+יילו (פז|Yellow (Paz|Yellow (Паз|Yellow (Paz|يلو (باز
+דור אלון|Dor Alon|Дор Алон|Dor Alon|دور ألون
+קרפור|Carrefour|Карфур|Carrefour|كارفور
+סופר ספיר|Super Sapir|Супер Сапир|Super Sapir|سوبر سابير
+רמי לוי|Rami Levy|Рами Леви|Rami Levy|رامي ليفي
+נתיב החסד / ברכל|Netiv HaHesed / Barkol|Нетив ха-Хесед / Баркаль|Netiv HaHesed / Barkol|نتيف هحيسد / بركول
+גוד פארם|Good Pharm|Гуд Фарм|Good Pharm|جود فارم
+פרשמרקט|Freshmarket|Фрешмаркет|Freshmarket|فريش ماركت
+מחסני השוק|Mahsanei HaShuk|Махсаней ха-Шук|Mahsanei HaShuk|محسني هشوك
+ויקטורי|Victory|Виктори|Victory|فيكتوري
+טיב טעם|Tiv Taam|Тив Таам|Tiv Taam|تيف طعام
+יוחננוף|Yochananof|Йохананов|Yochananof|يوحنانوف
+סיטי מרקט|City Market|Сити Маркет|City Market|سيتي ماركت
+סיטי מרקט (ראשי|City Market (main|Сити Маркет (главный|City Market (principal|سيتي ماركت (الرئيسي
+קינג סטור|King Store|Кинг Стор|King Store|كينج ستور
+מעיין אלפיים|Maayan 2000|Мааян 2000|Maayan 2000|معيان 2000
+וולט מרקט|Wolt Market|Wolt Market|Wolt Market|وولت ماركت
+זול ובגדול|Zol VeBegadol|Золь ве-Бегадоль|Zol VeBegadol|زول وبغدول
+קשת טעמים|Keshet Teamim|Кешет Теамим|Keshet Teamim|كيشت طعميم
+שוק העיר|Shuk HaIr|Шук ха-Ир|Shuk HaIr|شوك هعير
+פז - יודה|Paz - Yuda|Паз - Юда|Paz - Yuda|باز - يودا
+אושר עד|Osher Ad|Ошер Ад|Osher Ad|أوشر عاد
+שפע ברכת השם|Shefa Birkat Hashem|Шефа Биркат ха-Шем|Shefa Birkat Hashem|شيفع بركات هشيم
+עוף והודו ברקת|Of VeHodu Bareket|Оф ве-Ходу Барекет|Of VeHodu Bareket|عوف وهودو باركت
+חצי חינם|Hazi Hinam|Хаци Хинам|Hazi Hinam|حتسي حينام
+סאלח דבאח|Saleh Dabbah|Салех Дабах|Saleh Dabbah|صالح دباح
+סטופ מרקט|Stop Market|Стоп Маркет|Stop Market|ستوب ماركت
+פוליצר|Politzer|Полицер|Politzer|بوليتسر
+ח. כהן|H. Cohen|Х. Коэн|H. Cohen|ح. كوهين
+משנת יוסף|Mishnat Yosef|Мишнат Йосеф|Mishnat Yosef|مشنات يوسف
+תל אביב - יפו|Tel Aviv - Jaffa|Тель-Авив - Яффо|Tel-Aviv - Jaffa|تل أبيب - يافا
+ירושלים|Jerusalem|Иерусалим|Jérusalem|القدس
+חיפה|Haifa|Хайфа|Haïfa|حيفا
+באר שבע|Beersheba|Беэр-Шева|Beer-Sheva|بئر السبع
+נתניה|Netanya|Нетания|Netanya|نتانيا
+פתח תקווה|Petah Tikva|Петах-Тиква|Petah Tikva|بيتح تكفا
+ראשון לציון|Rishon LeZion|Ришон ле-Цион|Rishon LeZion|ريشون لتسيون
+אשדוד|Ashdod|Ашдод|Ashdod|أشدود
+כפר סבא|Kfar Saba|Кфар-Саба|Kfar Saba|كفار سابا
+רמת גן|Ramat Gan|Рамат-Ган|Ramat Gan|رمات جان
+אשקלון|Ashkelon|Ашкелон|Ashkelon|أشكلون
+בני ברק|Bnei Brak|Бней-Брак|Bnei Brak|بني براك
+הרצליה|Herzliya|Герцлия|Herzliya|هرتسليا
+חולון|Holon|Холон|Holon|حولون
+רחובות|Rehovot|Реховот|Rehovot|رحوفوت
+בת ים|Bat Yam|Бат-Ям|Bat Yam|بات يام
+חדרה|Hadera|Хадера|Hadera|الخضيرة
+רעננה|Ra'anana|Раанана|Ra'anana|رعنانا
+בית שמש|Beit Shemesh|Бейт-Шемеш|Beit Shemesh|بيت شيمش
+מודיעין-מכבים-רעות|Modi'in|Модиин|Modi'in|موديعين
+רמלה|Ramla|Рамле|Ramla|الرملة
+עפולה|Afula|Афула|Afoula|العفولة
+אילת|Eilat|Эйлат|Eilat|إيلات
+גבעתיים|Givatayim|Гиватаим|Givatayim|جفعتايم
+הוד השרון|Hod HaSharon|Ход-ха-Шарон|Hod HaSharon|هود هشارون
+קרית אונו|Kiryat Ono|Кирьят-Оно|Kiryat Ono|كريات أونو
+כרמיאל|Karmiel|Кармиэль|Karmiel|كرميئيل
+קרית אתא|Kiryat Ata|Кирьят-Ата|Kiryat Ata|كريات آتا
+ראש העין|Rosh HaAyin|Рош-ха-Аин|Rosh HaAyin|راس العين
+נס ציונה|Ness Ziona|Нес-Циона|Ness Ziona|نس تسيونا
+נתיבות|Netivot|Нетивот|Netivot|نتيفوت
+רמת השרון|Ramat HaSharon|Рамат-ха-Шарон|Ramat HaSharon|رمات هشارون
+אור יהודה|Or Yehuda|Ор-Йехуда|Or Yehuda|أور يهودا
+טבריה|Tiberias|Тверия|Tibériade|طبريا
+יבנה|Yavne|Явне|Yavné|يفنه
+קרית גת|Kiryat Gat|Кирьят-Гат|Kiryat Gat|كريات جات
+נצרת|Nazareth|Назарет|Nazareth|الناصرة
+צפת|Safed|Цфат|Safed|صفد
+קרית מוצקין|Kiryat Motzkin|Кирьят-Моцкин|Kiryat Motzkin|كريات موتسكين
+קרית שמונה|Kiryat Shmona|Кирьят-Шмона|Kiryat Shmona|كريات شمونة
+אופקים|Ofakim|Офаким|Ofakim|أوفاكيم
+אור עקיבא|Or Akiva|Ор-Акива|Or Akiva|أور عكيفا
+אלעד|Elad|Эльад|Elad|إلعاد
+גדרה|Gedera|Гедера|Gedera|جديرا
+נהריה|Nahariya|Нагария|Nahariya|نهاريا
+פרדס חנה-כרכור|Pardes Hanna-Karkur|Пардес-Хана-Каркур|Pardes Hanna-Karkour|برديس حنا-كركور
+שדרות|Sderot|Сдерот|Sdérot|سديروت
+ביתר עילית|Beitar Illit|Бейтар-Илит|Beitar Illit|بيتار عيليت
+חריש|Harish|Хариш|Harish|حريش
+נוף הגליל|Nof HaGalil|Ноф-ха-Галиль|Nof HaGalil|نوف هجليل
+יהוד-מונוסון|Yehud-Monosson|Йехуд-Моноссон|Yehud-Monosson|يهود-مونوسون
+לוד|Lod|Лод|Lod|اللد
+מעלה אדומים|Ma'ale Adumim|Маале-Адумим|Ma'ale Adoumim|معاليه أدوميم
+עכו|Acre|Акко|Acre|عكا
+קרית ביאליק|Kiryat Bialik|Кирьят-Бялик|Kiryat Bialik|كريات بياليك
+קרית ים|Kiryat Yam|Кирьят-Ям|Kiryat Yam|كريات يام
+בית שאן|Beit She'an|Бейт-Шеан|Beit Shean|بيسان
+גבעת שמואל|Givat Shmuel|Гиват-Шмуэль|Givat Shmuel|جفعات شموئيل
+דימונה|Dimona|Димона|Dimona|ديمونا
+מודיעין עילית|Modi'in Illit|Модиин-Илит|Modi'in Illit|موديعين عيليت
+אריאל|Ariel|Ариэль|Ariel|أريئيل
+באר יעקב|Be'er Ya'akov|Беэр-Яаков|Beer Yaakov|بئير يعقوب
+טירת כרמל|Tirat Carmel|Тират-Кармель|Tirat Carmel|طيرة الكرمل
+יקנעם עילית|Yokneam Illit|Йокнеам-Илит|Yokneam Illit|يوكنعام عيليت
+מגדל העמק|Migdal HaEmek|Мигдаль-ха-Эмек|Migdal HaEmek|مجدال هعيمق
+ערד|Arad|Арад|Arad|عراد
+קרית טבעון|Kiryat Tivon|Кирьят-Тивон|Kiryat Tivon|كريات طبعون
+קרית מלאכי|Kiryat Malachi|Кирьят-Малахи|Kiryat Malakhi|كريات ملاخي
+אבן יהודה|Even Yehuda|Эвен-Йехуда|Even Yehuda|إيفن يهودا
+גני תקווה|Ganei Tikva|Ганей-Тиква|Ganei Tikva|جاني تكفا
+אום אל-פחם|Umm al-Fahm|Умм-эль-Фахм|Umm al-Fahm|أم الفحم
+רהט|Rahat|Рахат|Rahat|رهط
+טייבה|Tayibe|Тайбе|Taibeh|الطيبة
+שפרעם|Shefa-Amr|Шфарам|Shefa-Amr|شفاعمرو
+סח'נין|Sakhnin|Сахнин|Sakhnine|سخنين
+ל-100 גרם/מ"ל|per 100 g/ml|за 100 г/мл|les 100 g/ml|لكل 100 غم/مل
+א-ב|A-Z|А-Я|A-Z|أ-ي
+מחירים ושאלות נפוצות|Prices and FAQ|Цены и частые вопросы|Prix et FAQ|الأسعار وأسئلة شائعة
+הדפדפן הזה לא תומך בזיהוי דיבור. נסו בכרום או בספארי בטלפון.|This browser does not support speech recognition. Try Chrome or Safari on your phone|Браузер не поддерживает распознавание речи. Попробуйте Chrome или Safari на телефоне|Ce navigateur ne gère pas la reconnaissance vocale. Essayez Chrome ou Safari sur votre téléphone|هذا المتصفح لا يدعم التعرّف على الكلام. جرّبوا Chrome أو Safari على الهاتف
+מה להוסיף לסל|What should we add|Что добавить|Que faut-il ajouter|ماذا نضيف إلى السلة
+אמרו את המוצרים, למשל: "חלב, ביצים, לחם וגבינה צהובה"|Say the products, for example: "milk, eggs, bread"|Назовите товары, например: «молоко, яйца, хлеб»|Dites les produits, par exemple : « lait, œufs, pain »|قولوا أسماء المنتجات، مثلًا: "حليب، بيض، خبز"
+אין הרשאה למיקרופון. אשרו אותה בהגדרות הדפדפן.|No microphone permission. Allow it in the browser settings|Нет доступа к микрофону. Разрешите его в настройках браузера|Micro non autorisé. Autorisez-le dans les réglages du navigateur|لا يوجد إذن للميكروفون. اسمحوا به في إعدادات المتصفح
+לא שמענו. נסו שוב.|We did not hear you. Try again|Не расслышали. Попробуйте ещё раз|Nous n'avons rien entendu. Réessayez|لم نسمعكم. حاولوا مجددًا
+שמענו: {}|We heard: {}|Мы услышали: {}|Entendu : {}|سمعنا: {}
+לא מצאנו מוצרים מתאימים. נסו שוב.|No matching products. Try again|Подходящих товаров нет. Попробуйте ещё раз|Aucun produit correspondant. Réessayez|لم نجد منتجات مناسبة. حاولوا مجددًا
+ליטר|L|л|L|لتر
+גרם|g|г|g|غم
+קג|kg|кг|kg|كغم
+ק"ג|kg|кг|kg|كغم
+מ"ל|ml|мл|ml|مل
+מל|ml|мл|ml|مل
+יחידות|units|шт|unités|وحدات
+יחידה|unit|шт|unité|وحدة
+בכל הארץ|across Israel|по всему Израилю|dans tout Israël|في كل البلاد
+בחירת אזור|Choose an area|Выбрать район|Choisir une zone|اختيار منطقة
+בחירת עיר|Choose a city|Выбрать город|Choisir une ville|اختيار مدينة
+חיפוש מוצר נוסף|Search for another product|Найти ещё товар|Chercher un autre produit|ابحثوا عن منتج آخر
+יצרן / מותג|Manufacturer / brand|Производитель / бренд|Fabricant / marque|الشركة المصنّعة / الماركة
+גודל אריזה|Pack size|Размер упаковки|Taille du paquet|حجم العبوة
+יש מבצעים|Has deals|Есть акции|Promos en cours|توجد عروض
+הכל במלאי|All in stock|Всё в наличии|Tout est en stock|كل شيء متوفر
+יש הכל|Has everything|Есть всё|Tout y est|كل شيء متوفر
+{} רשימות|{} lists|Списков: {}|{} listes|{} قوائم
+בהשוואת הסל לחצו על סניף ואז "קנייה בסניף הזה" כדי לראות את המחירים שלו כאן|in the basket comparison tap a branch, then "Shop at this branch" to see its prices here|в сравнении корзины нажмите на магазин, затем «Купить в этом магазине», чтобы увидеть его цены|dans la comparaison du panier, touchez un magasin puis « Acheter dans ce magasin » pour voir ses prix ici|في مقارنة السلة اضغطوا على فرع ثم "الشراء من هذا الفرع" لرؤية أسعاره هنا
+בדף של מוצר לחצו על "☆ מעקב מחיר". בכל כניסה לאתר נבדוק אם המחיר ירד או שהמוצר נכנס למבצע, ונציג לכם הודעה|On a product page tap "☆ Track price". Each time you visit we check whether the price dropped or a deal started, and let you know|На странице товара нажмите «☆ Следить за ценой». При каждом входе мы проверим, снизилась ли цена и появилась ли акция, и сообщим вам|Sur la page d'un produit, touchez « ☆ Suivre le prix ». À chaque visite, nous vérifions si le prix a baissé ou si une promo a commencé, et nous vous prévenons|في صفحة المنتج اضغطوا على "☆ متابعة السعر". في كل زيارة نفحص إن انخفض السعر أو بدأ عرض ونخبركم
+השוו סל, בחרו "קנייה בסניף הזה", ובסוף הקנייה לחצו "סיימתי את הקנייה". נחשב כמה חסכתם לעומת המחיר הממוצע באזור|Compare a basket, choose "Shop at this branch", and when done tap "I finished shopping". We will work out how much you saved against the average price in the area|Сравните корзину, выберите магазин, а после покупки нажмите «Я закончил покупки». Мы посчитаем, сколько вы сэкономили по сравнению со средней ценой в районе|Comparez un panier, choisissez un magasin, puis touchez « J'ai fini mes courses ». Nous calculons vos économies par rapport au prix moyen du secteur|قارنوا سلة واختاروا فرعًا، وفي نهاية الشراء اضغطوا على "أنهيت التسوّق". نحسب كم وفّرتم مقارنة بمعدّل السعر في المنطقة
+ינו|Jan|янв|janv.|كانون 2
+פבר|Feb|фев|févr.|شباط
+מרץ|Mar|мар|mars|آذار
+אפר|Apr|апр|avr.|نيسان
+מאי|May|май|mai|أيار
+יוני|Jun|июн|juin|حزيران
+יולי|Jul|июл|juil.|تموز
+אוג|Aug|авг|août|آب
+ספט|Sep|сен|sept.|أيلول
+אוק|Oct|окт|oct.|تشرين 1
+נוב|Nov|ноя|nov.|تشرين 2
+דצמ|Dec|дек|déc.|كانون 1
+{} רשתות לא התעדכנו בשעות האחרונות|{} chains not updated in the last few hours|Сетей без обновлений за последние часы: {}|{} enseignes non mises à jour ces dernières heures|{} شبكات لم تُحدَّث في الساعات الأخيرة
+רשת אחת לא התעדכנה בשעות האחרונות|One chain not updated in the last few hours|Одна сеть не обновлялась в последние часы|Une enseigne non mise à jour ces dernières heures|شبكة واحدة لم تُحدَّث في الساعات الأخيرة
+לא עודכן יותר מיממה|Not updated for over a day|Не обновлялось больше суток|Pas mis à jour depuis plus d'un jour|لم يُحدَّث منذ أكثر من يوم
+מעודכן|Up to date|Актуально|À jour|محدَّث
+רשימת הרשתות|List of chains|Список сетей|Liste des enseignes|قائمة الشبكات
+{} מבצעים|{} deals|Акций: {}|{} promos|{} عروض
+ועוד|and more|и другие|et d'autres|وغيرها
+{} בכל הארץ|{} across Israel|{} по всему Израилю|{} dans tout Israël|{} في كل البلاد
