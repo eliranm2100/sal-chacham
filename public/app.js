@@ -1704,7 +1704,13 @@ function showDropsBanner() {
 
 // ---------- barcode scanner (camera) ----------
 // אנדרואיד/כרום: BarcodeDetector מובנה. אייפון ואחרים: ספריית ZXing (קוד פתוח) שנטענת רק כשצריך
-const loadScript = (src) => new Promise((ok, fail) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = fail; document.head.append(s); });
+// ספריות חיצוניות נטענות רק אם התוכן שלהן זהה לחתימה, כדי שקובץ שהוחלף בשרת זר לא ירוץ באתר
+const LIB_HASH = {
+  "@zxing/library@0.21.3": "sha384-BzBxP10ZE72aitqj5UMmUsbKFliP/DZqA8Wq+BNNhlIJDGoEd1tpkMYXOg9+n6sB",
+  "tesseract.js@5.1.1": "sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F",
+  "pdf.js/3.11.174": "sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e",
+};
+const loadScript = (src) => new Promise((ok, fail) => { const s = document.createElement("script"); s.crossOrigin = "anonymous"; s.integrity = Object.entries(LIB_HASH).find(([k]) => src.includes(k))[1]; s.src = src; s.onload = ok; s.onerror = fail; document.head.append(s); });
 async function openScanner() {
   const dlg = document.createElement("dialog");
   dlg.className = "modal";

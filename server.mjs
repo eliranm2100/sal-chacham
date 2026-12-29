@@ -149,7 +149,7 @@ http.createServer(async (req, res) => {
     res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
     res.end(JSON.stringify({ error: "שגיאה בשליפת הנתונים. נסו שוב בעוד רגע." }));
   }
-}).listen(PORT, () => {
+}).listen(PORT, process.env.HOST || "127.0.0.1", () => { // נגיש רק מהמחשב הזה
   console.log(`🛒  סל חכם רץ על http://localhost:${PORT}  (עדכון מחירים כל ${UPDATE_EVERY_MIN} דקות)`);
   scheduleUpdates();
 });
