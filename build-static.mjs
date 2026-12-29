@@ -16,6 +16,7 @@ import { bestName, otherNames, sizeInfo, categoryOf } from "./lib/names.mjs";
 import { loadGeo } from "./lib/geo.mjs";
 import { loadStoreGeo } from "./lib/store-geo.mjs";
 import { loadChainImages } from "./lib/chain-images.mjs";
+import { createSeo } from "./lib/seo-pages.mjs";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const OUT = join(HERE, "dist");
@@ -154,6 +155,7 @@ function collectDeals(barcode, info, rows, saleOf) {
   for (const [city, [score, deal]] of best) addDeal(city, score, deal);
 }
 
+let lastSaleOf = new Map();
 function emit(barcode, rows, names, info) {
   if (!bucket) { bucket = { sales: [], items: {}, names: {} }; buckets.push(barcode); }
   if (names.length) bucket.names[barcode] = names;
@@ -169,6 +171,7 @@ function emit(barcode, rows, names, info) {
   });
   bucket.items[barcode] = list;
   if (saleOf.size) collectDeals(barcode, info, rows, saleOf);
+  lastSaleOf = saleOf;
   size += 14 * list.length + 30;
   nPrices += list.length;
   if (size >= BUCKET_BYTES) flush();
@@ -178,6 +181,8 @@ function emit(barcode, rows, names, info) {
   return saleMin;
 }
 
+// דפים קבועים למנועי חיפוש (lib/seo-pages.mjs)
+const seo = createSeo({ chainNames: chainList.map((c) => c.name), stores, chainOf, cityCode: (c) => codeOf.get(c) });
 const prodInfo = db.prepare("SELECT barcode, name, manufacturer, quantity, unit_qty, unit_measure, weighted FROM products ORDER BY barcode").iterate();
 let info = prodInfo.next();
 let cur = null, rows = [];
@@ -200,6 +205,7 @@ const finish = () => {
   const cat = categoryOf(name);
   products.push([String(cur), name, p.manufacturer, rows.length, seen.size, min, max, aliasesOf(cur, name, p.name), imgOf(cur), cheap, mask, size, per ? +per.toFixed(3) : 0, unit, cat]);
   products[products.length - 1].push(emit(cur, rows, otherNames(name, [p.name, ...alts]), [name, imgOf(cur), size, rows.length]) || 0);
+  seo.add(cur, { name, maker: /^[\s\-.,_*?]*$|^(לא ידוע|כללי|unknown)$/i.test(p.manufacturer || "") ? "" : p.manufacturer, size, img: imgOf(cur), cat }, rows, lastSaleOf);
 };
 for (const r of db.prepare("SELECT barcode, sid, price FROM prices ORDER BY barcode").iterate()) {
   if (r.barcode !== cur) { finish(); cur = r.barcode; rows = []; }
@@ -229,6 +235,16 @@ put("buckets.json", buckets.map(String));
   const p = {};
   for (const bc of used) p[bc] = dealProducts[bc];
   put("deals.json", { p, c });
+  // המחיר הזול ביותר לפני כחודש (מתוך היסטוריית המחירים), לדפי המוצר
+  let histQ = null;
+  try { histQ = db.prepare("SELECT min FROM history WHERE barcode = ? AND day BETWEEN ? AND ? ORDER BY day DESC LIMIT 1"); } catch {}
+  const today = Math.floor((Date.now() - Date.UTC(2026, 0, 1)) / 864e5);
+  const s = seo.write(OUT, {
+    updated: db.prepare("SELECT v FROM meta WHERE k = 'last_ingest'").get()?.v || null,
+    deals: c, dealProducts: p,
+    histMin: (bc) => { const r = histQ?.get(Number(bc), today - 35, today - 28); return r?.min ? r.min / 100 : null; },
+  });
+  console.log(`דפים למנועי חיפוש: ${s.products.toLocaleString()} מוצרים, ${s.cities} ערים, ${s.chains} רשתות במדד`);
 }
 
 // ---------- היסטוריית מחירים: data/h/<n>.json באותה חלוקה כמו קבצי המחירים ----------
