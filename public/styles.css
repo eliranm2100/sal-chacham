@@ -912,3 +912,6 @@ html[lang=ru] :is(h1, h2, .section-title, .logo-text), html[lang=ar] :is(h1, h2,
   html:not([lang=he]) .r-price { max-width: 110px; }
   html:not([lang=he]) .r-main { overflow-wrap: anywhere; }
 }
+.loc-msg { margin: 10px 0 0; padding: 10px 14px; border-radius: 14px; background: var(--accent-soft); color: var(--text); font-size: 15px; line-height: 1.45; text-align: start; }
+.loc-msg:empty { display: none; }
+#locGps:disabled + .loc-msg { background: var(--surface-2); }

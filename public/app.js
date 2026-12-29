@@ -371,7 +371,7 @@ let locChosen = null, locRadius = 10;
 
 function openLoc(step = state.loc ? 2 : 1, picked = false) {
   const m = $("#locModal");
-  if (!m.open) m.showModal();
+  if (!m.open) { m.showModal(); locMsg(""); }
   $("#locStep1").hidden = step !== 1;
   $("#locStep2").hidden = step !== 2;
   if (step === 2) { if (!picked) { locChosen = { city: state.loc.city, x: state.loc.x, y: state.loc.y, gps: state.loc.x != null }; locRadius = state.loc.radius || 0; } drawRadius(); return; }
@@ -401,27 +401,36 @@ async function drawRadius() {
 }
 
 // ---------- GPS ----------
-// קודם מיקום מהיר (רשת/וויי-פיי), ואם נכשל או לוקח יותר מדי זמן, ניסיון שני עם GPS מדויק
+// בלחיצה על הכפתור מבקשים במקביל מיקום מהיר (רשת/וויי-פיי) ו-GPS, והראשון שמגיע מספיק.
+// בקשת ה-GPS היא זו שגורמת לאנדרואיד להציע להדליק את המיקום כשהוא כבוי.
 const getPos = (opts) => new Promise((ok, fail) => navigator.geolocation.getCurrentPosition(ok, fail, opts));
-async function locateMe() {
+async function locateMe(byUser) {
   if (!navigator.geolocation) throw { code: 0 };
-  let pos;
-  try { pos = await getPos({ enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }); }
-  catch (e) { if (e.code === 1) throw e; pos = await getPos({ enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }); }
+  const fast = () => getPos({ enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+  const pos = !byUser ? await fast() : await Promise.race([
+    Promise.any([fast(), getPos({ enableHighAccuracy: true, timeout: 25000, maximumAge: 60000 })])
+      .catch((e) => { throw e.errors?.find((x) => x.code === 1) || e.errors?.[0] || e; }),
+    new Promise((_, no) => setTimeout(() => no({ code: 3 }), 40000)), // יש דפדפנים שלא עונים בכלל
+  ]);
   const [x, y] = toITM(pos.coords.latitude, pos.coords.longitude);
-  const all = await getCities().catch(() => []);
-  const near = all.filter((c) => c.x != null).sort((a, c) => dist({ x, y }, a) - dist({ x, y }, c))[0];
-  if (!near || dist({ x, y }, near) > 40) return null;
+  const all = (await getCities().catch(() => [])).filter((c) => c.x != null);
+  if (!all.length) throw { code: 9 };
+  const near = all.sort((a, c) => dist({ x, y }, a) - dist({ x, y }, c))[0];
+  if (dist({ x, y }, near) > 40) return null;
   return { city: near.city, x: +x.toFixed(2), y: +y.toFixed(2) };
 }
+// ההודעה מוצגת בתוך החלון: הודעה רגילה (toast) מוסתרת מאחוריו
+const locMsg = (msg) => { $("#locMsg").textContent = msg; };
 function gpsError(e) {
-  const isIOS = /iPhone|iPad/.test(navigator.userAgent);
-  const msg = e?.code === 1
-    ? (isIOS ? "המיקום חסום. בהגדרות האייפון: פרטיות ← שירותי מיקום ← Safari ← 'בזמן השימוש', ואז נסו שוב."
-             : "המיקום חסום. לחצו על סמל המנעול ליד כתובת האתר ← הרשאות ← מיקום ← 'אפשר', ואז נסו שוב.")
+  const ua = navigator.userAgent, isIOS = /iPhone|iPad/.test(ua), installed = matchMedia("(display-mode: standalone)").matches;
+  locMsg(e?.code === 1
+    ? (/; wv\)/.test(ua) ? "האתר פתוח בתוך אפליקציה אחרת, ושם המיקום חסום. פתחו אותו בכרום ונסו שוב, או בחרו עיר."
+      : isIOS ? "המיקום חסום. בהגדרות האייפון: פרטיות ← שירותי מיקום ← Safari ← 'בזמן השימוש', ואז נסו שוב."
+      : installed ? "המיקום חסום. לחיצה ארוכה על סמל האפליקציה ← פרטי האפליקציה ← הרשאות ← מיקום ← 'אפשר', ואז נסו שוב."
+      : "המיקום חסום. לחצו על סמל המנעול ליד כתובת האתר ← הרשאות ← מיקום ← 'אפשר', ואז נסו שוב. אם זה לא עוזר, בדקו שגם לדפדפן יש הרשאת מיקום בהגדרות הטלפון.")
     : e?.code === 0 ? "הדפדפן לא תומך באיתור מיקום. בחרו עיר מהרשימה."
-    : "לא הצלחנו לאתר את המיקום (אולי ה-GPS כבוי). הדליקו מיקום בטלפון ונסו שוב, או בחרו עיר.";
-  toast(msg);
+    : e?.code === 9 ? "אין חיבור לאינטרנט. נסו שוב."
+    : "לא הצלחנו לאתר את המיקום (אולי ה-GPS כבוי). הדליקו מיקום בטלפון ונסו שוב, או בחרו עיר.");
 }
 // מי שבחר "לפי המיקום שלי": כשנכנסים שוב לאתר המיקום מתעדכן לבד (רק אם כבר יש הרשאה, בלי לשאול שוב)
 async function refreshGps() {
@@ -494,12 +503,12 @@ function setupLoc() {
   });
   // "לפי המיקום שלי": GPS → היישוב הקרוב, והמרחקים נמדדים מהנקודה המדויקת
   $("#locGps").addEventListener("click", async () => {
-    const b = $("#locGps"); b.disabled = true; b.textContent = "📡 מאתר את המיקום שלך…";
-    const reset = () => { b.disabled = false; b.textContent = "📡 לפי המיקום שלי"; };
+    const b = $("#locGps"); b.disabled = true; b.textContent = "📡 מאתר את המיקום שלך…"; locMsg("אם מופיעה שאלה על המיקום, לחצו 'אישור'.");
+    const reset = () => { b.disabled = false; b.textContent = "📡 לפי המיקום שלי"; locMsg(""); };
     try {
-      const p = await locateMe();
+      const p = await locateMe(true);
       reset();
-      if (!p) return toast("נראה שאתם מחוץ לישראל. בחרו עיר מהרשימה.");
+      if (!p) return locMsg("נראה שאתם מחוץ לישראל. בחרו עיר מהרשימה.");
       locChosen = { ...p, gps: true };
       if (!locRadius) locRadius = 10;
       openLoc(2, true);
