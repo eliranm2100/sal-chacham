@@ -6,3 +6,9 @@ dist/
 # סודות מקומיים (טוקן טלגרם וכו׳): לא עולים ל-GitHub
 .env
 .env.*
+
+tools/video/prof/
+tools/video/*.mp3
+tools/video/*.wav
+tools/video/*.mp4
+tools/video/*.jpg
