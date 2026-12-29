@@ -41,12 +41,14 @@ writeFileSync(join(OUT, ".nojekyll"), "");
 const put = (name, obj) => writeFileSync(join(OUT, "data", name), JSON.stringify(obj));
 
 // ---------- רשתות וסניפים ----------
-const chains = db.prepare(`SELECT c.chain_id, c.name, c.last_ok, c.last_error, COUNT(s.sid) stores
+const chains = db.prepare(`SELECT c.chain_id, c.name, c.source, c.last_ok, c.last_error, COUNT(s.sid) stores
   FROM chains c LEFT JOIN stores s USING(chain_id) GROUP BY c.chain_id ORDER BY stores DESC`).all();
 // רשת שמפרסמת תחת כמה מזהים (למשל סיטי מרקט) מוצגת פעם אחת
 const byName = new Map();
 for (const c of chains) {
   const g = byName.get(c.name) || byName.set(c.name, { name: c.name, stores: 0, last_ok: null, last_error: null }).get(c.name);
+  // רשת שנשאבת מהמחשב הביתי (חוסמת גישה מחו"ל)
+  if (c.source === "local") g.home = true;
   g.stores += c.stores;
   if (c.last_ok && (!g.last_ok || c.last_ok > g.last_ok)) g.last_ok = c.last_ok;
   g.last_error = g.last_error || c.last_error;

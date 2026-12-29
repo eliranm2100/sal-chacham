@@ -15,6 +15,7 @@ permissions:
   pages: write
   id-token: write
   actions: write
+  issues: write
 
 concurrency:
   group: update-prices
@@ -53,6 +54,33 @@ jobs:
           node --no-warnings import-local.mjs
         env:
           GH_TOKEN: ${{ github.token }}
+
+      # התראה כשהמחשב הביתי הפסיק לעדכן (מחשב כבוי, ניתוק מהרשת): issue ב-GitHub, שמגיע גם במייל.
+      # נפתח פעם אחת, ונסגר לבד כשהנתונים מתעדכנים שוב
+      - name: בדיקה שהמחשב הביתי מעדכן
+        continue-on-error: true
+        run: |
+          r=$(node --no-warnings tools/home-check.mjs)
+          echo "$r"
+          title="⚠️ המחשב הביתי לא מעדכן מחירים"
+          open=$(gh issue list -R "$REPO" --state open --search "in:title המחשב הביתי לא מעדכן" --json number -q '.[0].number')
+          case "$r" in
+            stale*)
+              set -- $r; hours=$2; shift 2
+              if [ -z "$open" ]; then
+                gh issue create -R "$REPO" --title "$title" --body "@${{ github.repository_owner }} הרשתות שנשאבות מהמחשב הביתי לא עודכנו כבר ${hours} שעות: $*.
+
+          ככל הנראה המחשב כבוי, במצב שינה, מנותק מהאינטרנט או שהמשתמש לא מחובר (המשימה SalChacham-LocalHelper רצה רק כשמחוברים).
+          עד שזה יסתדר, האתר מציג את המחירים האחרונים שנשאבו מהרשתות האלה, ובדף מצב הרשתות מופיעה אזהרה.
+
+          ההתראה הזו תיסגר לבד כשהנתונים יתעדכנו שוב."
+              fi ;;
+            ok*)
+              if [ -n "$open" ]; then gh issue close "$open" -R "$REPO" --comment "✓ המחשב הביתי חזר לעדכן (העדכון האחרון לפני ${r#ok } שעות)."; fi ;;
+          esac
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
 
       - name: שמירת מסד הנתונים
         if: always()

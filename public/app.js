@@ -2073,16 +2073,26 @@ async function viewStatus() {
   try { st = await api("status"); } catch (e) { $("#stRows").innerHTML = `<div class="card err">${esc(e.message)}</div>`; return; }
   const t = (iso) => (iso ? new Date(iso).toLocaleString("he-IL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
   const ago = (iso) => { const h = (Date.now() - Date.parse(iso)) / 36e5; return h < 1 ? "בשעה האחרונה" : h < 24 ? `לפני ${Math.round(h)} שעות` : `לפני ${Math.round(h / 24)} ימים`; };
-  const fresh = st.chains.filter((c) => c.last_ok && Date.now() - Date.parse(c.last_ok) < 30 * 36e5).length;
+  const hrs = (c) => (c.last_ok ? (Date.now() - Date.parse(c.last_ok)) / 36e5 : Infinity);
+  const fresh = st.chains.filter((c) => hrs(c) < 30).length;
+  // המחירים מתעדכנים בערך כל חצי שעה: רשת שלא עודכנה 3 שעות מסומנת, ומעל יממה מקבלת אזהרה
+  const late = st.chains.filter((c) => hrs(c) >= 3).sort((a, b) => hrs(b) - hrs(a));
+  const home = st.chains.filter((c) => c.home), homeH = home.length ? Math.min(...home.map(hrs)) : 0;
   app.querySelector(".res-head").insertAdjacentHTML("beforeend", `<span class="count">${fresh} מתוך ${st.chains.length} רשתות עודכנו ביממה האחרונה · ${st.prices.toLocaleString("he-IL")} מחירים · ${(st.products || 0).toLocaleString("he-IL")} מוצרים</span>`);
-  $("#stRows").innerHTML = st.chains.map((c, i) => {
-    const ok = c.last_ok && Date.now() - Date.parse(c.last_ok) < 30 * 36e5;
+  const warn = late.length ? `<div class="card" style="padding:14px 16px;margin-bottom:14px;border:2px solid var(--accent);background:var(--accent-soft)">
+      <b>⚠️ ${late.length === 1 ? "רשת אחת לא התעדכנה" : `${late.length} רשתות לא התעדכנו`} בשעות האחרונות</b>
+      <div class="muted" style="margin-top:4px">${late.slice(0, 8).map((c) => `${esc(c.name)} (${c.last_ok ? ago(c.last_ok) : "אף פעם"})`).join(" · ")}${late.length > 8 ? " ועוד" : ""}.
+      המחירים שלהן באתר הם מהעדכון האחרון שהצליח, וייתכן שהשתנו מאז.</div>
+      ${home.length && homeH >= 3 ? `<div class="muted" style="margin-top:6px">🏠 ${home.length} מהרשתות (${home.map((c) => esc(c.name)).join(", ")}) נשאבות מהמחשב הביתי, כי הן חוסמות גישה מחו"ל. העדכון שלהן מחכה שהמחשב יהיה דלוק ומחובר.</div>` : ""}
+    </div>` : "";
+  $("#stRows").innerHTML = warn + st.chains.map((c, i) => {
+    const h = hrs(c), ok = h < 3;
     return `<div class="row" style="--i:${Math.min(i, 14)}">
-      <div class="rank" style="background:${ok ? "var(--brand-soft)" : "var(--accent-soft)"}">${ok ? "✓" : "⚠️"}</div>
-      <div class="r-main"><div class="r-chain">${chainTag(c.name)}</div><div class="r-store">${c.stores} סניפים${c.last_error ? ` · ${esc(c.last_error)}` : ""}</div></div>
+      <div class="rank" style="background:${ok ? "var(--brand-soft)" : "var(--accent-soft)"}" title="${ok ? "מעודכן" : h < 30 ? "לא עודכן בשעות האחרונות" : "לא עודכן יותר מיממה"}">${ok ? "✓" : h < 30 ? "⏳" : "⚠️"}</div>
+      <div class="r-main"><div class="r-chain">${chainTag(c.name)}</div><div class="r-store">${c.stores} סניפים${c.home ? " · 🏠 נשאבת מהמחשב הביתי" : ""}${c.last_error ? ` · ${esc(c.last_error)}` : ""}</div></div>
       <div class="r-price"><div style="font-weight:700">${c.last_ok ? ago(c.last_ok) : "—"}</div><div class="r-store">${t(c.last_ok)}</div></div>
     </div>`;
-  }).join("") + `<p class="muted" style="text-align:center;margin-top:18px">המקור: הקבצים שכל רשת מחויבת לפרסם לפי חוק שקיפות המחירים (<a href="https://www.gov.il/he/pages/cpfta_prices_regulations" target="_blank" rel="noopener">gov.il</a>). האתר בודק עדכונים כל שעה.</p>`;
+  }).join("") + `<p class="muted" style="text-align:center;margin-top:18px">המקור: הקבצים שכל רשת מחויבת לפרסם לפי חוק שקיפות המחירים (<a href="https://www.gov.il/he/pages/cpfta_prices_regulations" target="_blank" rel="noopener">gov.il</a>). האתר בודק עדכונים בערך כל חצי שעה.</p>`;
 }
 
 // ---------- navigation (bottom bar on phones) ----------
