@@ -2,3 +2,7 @@ node_modules/
 data/
 dist/
 *.log
+
+# סודות מקומיים (טוקן טלגרם וכו׳): לא עולים ל-GitHub
+.env
+.env.*
