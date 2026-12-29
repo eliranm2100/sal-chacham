@@ -1,4 +1,5 @@
 import { toITM, fromITM } from "./itm.js";
+import { esc, ils, img, CATS, catTiles, searchHTML, narrow, homeHTML, homeMoreHTML } from "./home.js";
 import { TERMS, PRIVACY, FAMILY_PRIVACY, ACCESS } from "./legal.js";
 import { createFamily, familyOn } from "./family.js";
 import { shareDeal } from "./share-image.js";
@@ -7,19 +8,10 @@ import { lang, LOCALES, t as tr, toHebrew, setLang } from "./i18n.js";
 // ---------- helpers ----------
 const $ = (s, el = document) => el.querySelector(s);
 const app = $("#app");
-const esc = (s = "") => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const ils = (n) => (n == null ? "—" : "₪" + n.toLocaleString("he-IL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 let family = null; // הרשימה המשותפת (אם פעילה): כל שינוי בסל נשלח גם אליה
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} if (family && (k === "basket" || k === "shopDone")) family.touch(); };
-const EMOJI = [[/לכלב|לחתול|חתולים|כלבים/, "🐾"], [/סבון|שמפו|מרכך|אקונומיקה|כביסה|דאודורנט|תחליב|סרום|קרם (?:פנים|ידיים|גוף|לחות|הגנה|לטיפוח|לעור)|טיפוח|לעור|מסכת|מסיכת|איפור|מייקאפ|שפתון|בושם|שיער|גילוח|נוזל כלים/, "🧴"], [/^בירה/, "🍺"], [/^יין /, "🍷"], [/ברוקולי|כרובית|אפונה|שעועית/, "🥦"], [/שוקולד|ופל|במבה|ביסלי|חטיף|עוגי|ממתק|סוכרי|מרשמלו|גומי|מסטיק|ביסקוויט/, "🍫"], [/חלב|שמנת|יוגורט|מעדן|גבינ|קוטג|חמאה/, "🥛"], [/לחם|פית|לחמני|חלה|באגט/, "🍞"], [/ביצ/, "🥚"], [/קפה|נס |אספרסו/, "☕"], [/תה /, "🍵"], [/שוקולד|ופל|במבה|ביסלי|חטיף|עוגי|ממתק|סוכרי/, "🍫"], [/שמן/, "🫒"], [/פסטה|ספגטי|אטריות/, "🍝"], [/אורז/, "🍚"], [/עוף|שניצל|בשר|נקניק|קבב|המבורגר/, "🍗"], [/דג|טונה|סלמון/, "🐟"], [/מיץ|משקה|קולה|מים|סודה|בירה|יין/, "🥤"], [/נייר|טואלט|מגבות/, "🧻"], [/סבון|שמפו|מרכך|ניקוי|אקונומיקה|כביסה|כלים/, "🧴"], [/תפוח|בננ|ירק|פרי|עגבני|מלפפון/, "🍎"], [/דגני|קורנפלקס|גרנולה/, "🥣"], [/גלידה|ארטיק/, "🍦"], [/רוטב|קטשופ|מיונז|חומוס|טחינה/, "🥫"]];
-const emojiFor = (name = "") => (EMOJI.find(([re]) => re.test(name)) || [, "🛍️"])[1];
-// תמונה אמיתית אם יש; אם אין או שנכשלה בטעינה, איור לפי קטגוריה
-const img = (src, cls = "s-img", name = "") => src
-  ? `<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-ph="${emojiFor(name)}" onerror="this.outerHTML='<div class=&quot;'+this.className+' ph&quot;>'+this.dataset.ph+'</div>'">`
-  : `<div class="${cls} ph">${emojiFor(name)}</div>`;
-
 // תגית רשת: צבע קבוע לכל רשת (לפי השם) וראשי תיבות, כדי שיהיה קל לזהות במבט
 const hue = (name = "") => { let h = 7; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const initials = (n = "") => n.replace(/\(.*?\)/g, "").replace(/[^֐-׿a-zA-Z0-9 ]/g, " ").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("");
@@ -156,10 +148,6 @@ const staticApi = {
 // שורה מהאינדקס (ראו search-worker.js) → אובייקט מוצר
 const fromRow = (p) => ({ v: 2, id: p[0], barcode: p[0], name: p[1], alias: p[7] || "", manufacturer: /^[\s\-.,_*?]*$|^(לא ידוע|כללי|unknown)$/i.test(p[2] || "") ? "" : p[2], stores: p[3], chains: p[4], priceMin: p[5], priceMax: p[6], image: p[8],
   cheapChain: p[9] || "", chainList: p[10] || [], size: p[11] || "", per: p[12] || 0, unit: p[13] || 0, cat: p[14] ?? -1, saleMin: p[15] || 0 });
-// שמות הקטגוריות (אותו סדר כמו CATEGORIES ב-lib/names.mjs)
-const CATS = [["תינוקות", "👶"], ["חיות מחמד", "🐶"], ["ניקיון ונייר", "🧻"], ["טיפוח ופארם", "🧴"], ["יין ואלכוהול", "🍷"], ["פירות וירקות", "🍎"], ["משקאות", "🥤"],
-  ["חלב, גבינות וביצים", "🥛"], ["בשר, עוף ודגים", "🥩"], ["קפואים", "🧊"], ["חטיפים וממתקים", "🍫"], ["לחם ומאפים", "🍞"], ["מכולת ושימורים", "🥫"]];
-const CAT_ORDER = [7, 12, 10, 11, 8, 6, 5, 9, 2, 3, 0, 4, 1];
 const locParams = () => state.loc ? { city: state.loc.city, radius: state.loc.radius || 0, ...(state.loc.x != null ? { x: state.loc.x, y: state.loc.y } : {}) } : {};
 
 // ערים ברדיוס מהעיר שנבחרה (או מהמיקום שלי): Map עיר → מרחק בק"מ (למרכז היישוב, בקו אווירי)
@@ -252,7 +240,7 @@ function countUp(el, to, ms = 900) {
 }
 
 function transition(fn) {
-  if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if (document.startViewTransition && app.dataset.pre == null && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     // מעבר שנקטע כי עברו למסך אחר באמצע אינו שגיאה
     const t = document.startViewTransition(fn);
     for (const p of [t.ready, t.finished, t.updateCallbackDone]) p?.catch(() => {});
@@ -644,23 +632,6 @@ function setupDrawer() {
 }
 
 // ---------- search component ----------
-const QUICK = ["מחיר מפוקח", "חלב 3%", "לחם אחיד", "ביצים L", "במבה", "קוטג'", "קפה נמס", "שמן קנולה", "פסטה", "אורז", "נייר טואלט"];
-
-function searchHTML(big, value = "") {
-  return `
-  <div class="search" id="search">
-    <div class="search-box">
-      <svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.38A8 8 0 1 1 10 2Zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z"/></svg>
-      <input id="q" type="search" autocomplete="off" value="${esc(value)}" placeholder="${big ? (matchMedia("(max-width: 720px)").matches ? "מה קונים היום?" : "מה קונים היום? אפשר לכתוב חופשי, שם, מותג או ברקוד") : "חיפוש מוצר נוסף…"}" aria-label="חיפוש מוצר: אפשר לכתוב חופשי, שם, מותג או ברקוד">
-      <button class="scan-btn" id="qScan" type="button" title="סריקת ברקוד במצלמה" aria-label="סריקת ברקוד">
-        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M3 5a2 2 0 0 1 2-2h3v2H5v3H3V5Zm13-2h3a2 2 0 0 1 2 2v3h-2V5h-3V3ZM3 16h2v3h3v2H5a2 2 0 0 1-2-2v-3Zm16 0h2v3a2 2 0 0 1-2 2h-3v-2h3v-3ZM7 7h2v10H7V7Zm3 0h1v10h-1V7Zm2 0h2v10h-2V7Zm3 0h1v10h-1V7Zm2 0h1v10h-1V7Z"/></svg>
-      </button>
-      <button class="search-go" id="qGo">חיפוש</button>
-    </div>
-    <div class="suggest" id="qSuggest"></div>
-  </div>`;
-}
-
 function setupSearch() {
   const inp = $("#q"), box = $("#qSuggest");
   if (!inp) return;
@@ -735,40 +706,18 @@ function setupSearch() {
 
 // ---------- views ----------
 function viewHome() {
-  app.innerHTML = `
-    <section class="hero">
-      <h1 class="fade-up">איפה הכי <span class="grad">זול</span> היום?</h1>
-      <p class="fade-up" style="--i:1">חפשו מוצר, בנו סל, ונראה לכם באיזה סופר תשלמו הכי פחות. בלי בלגן.</p>
-      ${searchHTML(true)}
-      <div class="quick">${QUICK.map((q, i) => `<button class="chip" data-quick="${esc(q)}" style="--i:${i}">${esc(q)}</button>`).join("")}</div>
-      ${langOffer()}
-    </section>
-    <div id="fixedCard"></div>
-    <div class="tools-row fade-up" style="--i:2">
-      <a class="tool" href="#/receipt"><span>🧾</span>סריקת קבלה</a>
-      <button class="tool" type="button" id="homeVoice"><span>🗣️</span>הוספה בקול</button>
-      <a class="tool" href="#/lists"><span>📂</span>הרשימות שלי</a>
-      <a class="tool" href="#/savings"><span>📊</span>כמה חסכתי</a>
-    </div>
-    <a class="deals-banner fade-up" href="#/deals" style="--i:2">
-      <span class="db-emoji">🔥</span>
-      <span><b>המציאות ${inArea("של היום")}</b><small>המבצעים עם ההנחה הכי גדולה באזור שלכם, מתעדכן כל שעה</small></span>
-      <span class="db-go">לכל המבצעים ←</span>
-    </a>
-    <div id="homeMore"></div>
-    <h2 class="section-title">מה קונים היום?</h2>
-    <div class="cat-grid">${catTiles()}</div>
-    <section class="how">
-      <div class="how-card" style="--i:0"><div class="n">📍</div><h3>בוחרים אזור</h3><p>עיר או רחוב, ומקבלים את כל הסניפים באזור.</p></div>
-      <div class="how-card" style="--i:1"><div class="n">🔎</div><h3>מחפשים מוצר</h3><p>רואים מיד את הסניף הכי זול, כולל מבצעים.</p></div>
-      <div class="how-card" style="--i:2"><div class="n">🧺</div><h3>בונים סל</h3><p>מוסיפים מוצרים ומשנים כמויות בלחיצה.</p></div>
-      <div class="how-card" style="--i:3"><div class="n">🏆</div><h3>יודעים לאן ללכת</h3><p>דירוג של הסופרים לפי מחיר הסל כולו.</p></div>
-    </section>`;
+  // בטעינה הראשונה דף הבית כבר נמצא ב-index.html (נבנה מראש): רק מחברים אליו את הכפתורים
+  const ready = app.dataset.pre != null && $("#homeMore");
+  delete app.dataset.pre;
+  if (!ready) app.innerHTML = homeHTML();
+  else if (narrow()) $("#q").placeholder = "מה קונים היום?";
+  if (state.loc) $("#homeArea").innerHTML = `המציאות ${inArea("")}`;
+  $(".quick").insertAdjacentHTML("afterend", langOffer());
   setupSearch();
   showDropsBanner();
   $("#langOffer")?.addEventListener("click", (e) => setLang(e.currentTarget.dataset.l));
   $("#homeVoice")?.addEventListener("click", voiceAdd);
-  if (window.SAL_STATIC) { fixedBasketCard($("#fixedCard")); homeMore($("#homeMore")); }
+  if (window.SAL_STATIC) { fixedBasketCard($("#fixedCard")); if (!$("#homeMore").childElementCount) homeMore($("#homeMore")); }
 }
 
 // סלים מוכנים (לחיצה מוסיפה אותם לסל) ומחירים מהמדף: data/home.json, נבנה ב-lib/seo-pages.mjs
@@ -776,11 +725,7 @@ let homeP = null;
 async function homeMore(el) {
   let d;
   try { d = await (homeP ||= fetch("data/home.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null))); } catch { homeP = null; }
-  if (!d || !el.isConnected) return;
-  el.innerHTML = `${d.baskets?.length ? `<h2 class="section-title">מתחילים מסל מוכן</h2>
-    <div class="ready">${d.baskets.map((b) => `<a href="#/basket?l=${b.l.map((bc) => `${encodeURIComponent(bc)}*1`).join(",")}"><span class="r-ic">${esc(b.icon)}</span><b>${esc(b.title)}</b><small>${b.n} מוצרים${b.from ? ` · מ-${ils(b.from)}` : ""}</small><span class="r-go">לסל ←</span></a>`).join("")}</div>` : ""}
-    ${d.shelf?.length ? `<h2 class="section-title">מחירים מהמדף <span class="count">· המחיר הכי נמוך בארץ</span></h2>
-    <div class="shelf-wrap"><div class="shelf">${d.shelf.map((p) => `<a href="#/p/${encodeURIComponent(p.bc)}">${img(p.img, "", p.name)}<b>${ils(p.low)}</b><span>${esc(p.name)}</span><small>${esc(p.c)}</small></a>`).join("")}</div></div>` : ""}`;
+  if (d && el.isConnected) el.innerHTML = homeMoreHTML(d);
 }
 
 // ---------- results page: all the products for a search ----------
@@ -1424,7 +1369,6 @@ function pagerHTML(total, page) {
 const toTop = () => (app.querySelector(".res-head") || app).scrollIntoView({ behavior: "smooth", block: "start" });
 
 // ---------- categories ----------
-const catTiles = (active = null) => CAT_ORDER.map((i, k) => `<a class="cat-tile ${i === active ? "on" : ""}" href="#/c/${i}" style="--i:${k}"><span>${CATS[i][1]}</span>${esc(CATS[i][0])}</a>`).join("");
 
 // ---------- deals: "המציאות באזור שלי" ----------
 async function viewDeals() {
@@ -2277,6 +2221,7 @@ function route() {
   setTimeout(renderNav);
   app.onclick = null;
   if (wakeLock && !h.startsWith("#/shop")) { wakeLock.release?.().catch(() => {}); wakeLock = null; }
+  if (/^#\/\w/.test(h)) delete app.dataset.pre;
   if (h.startsWith("#/lists")) return transition(viewLists);
   if (h.startsWith("#/family") && family) return transition(() => viewFamily(h.split("?j=")[1]));
   if (h.startsWith("#/receipt")) return transition(viewReceipt);

@@ -18,6 +18,7 @@ import { loadGeo } from "./lib/geo.mjs";
 import { loadStoreGeo } from "./lib/store-geo.mjs";
 import { loadChainImages } from "./lib/chain-images.mjs";
 import { createSeo } from "./lib/seo-pages.mjs";
+import { stampCode, finishIndex } from "./lib/index-html.mjs";
 import { weekMoves } from "./lib/history.mjs";
 import "./tools/i18n.mjs"; // מעדכן את public/i18n לפני ההעתקה
 
@@ -33,14 +34,7 @@ cpSync(join(HERE, "public"), OUT, { recursive: true });
 // מסמן לאפליקציה שהיא רצה במצב סטטי
 // ?v=<גרסה> על כל קובץ קוד, כדי שהדפדפן לא יריץ גרסה ישנה מהמטמון אחרי עדכון
 const V = Date.now().toString(36);
-const html = readFileSync(join(OUT, "index.html"), "utf8")
-  .replace("<script src=\"app.js\"", `<script>window.SAL_STATIC = true</script>\n  <script src="app.js?v=${V}"`)
-  .replace("href=\"styles.css\"", `href="styles.css?v=${V}"`);
-writeFileSync(join(OUT, "index.html"), html);
-for (const f of ["app.js", "search-worker.js"]) {
-  const p = join(OUT, f);
-  writeFileSync(p, readFileSync(p, "utf8").replace(/from "\.\/([\w-]+\.js)"/g, (m, f) => `from "./${f}?v=${V}"`).replace("\"search-worker.js\";", `"search-worker.js?v=${V}";`));
-}
+stampCode(OUT, V);
 writeFileSync(join(OUT, ".nojekyll"), "");
 const put = (name, obj) => writeFileSync(join(OUT, "data", name), JSON.stringify(obj));
 
@@ -250,7 +244,10 @@ const pack = (list) => {
   return { m: makers, c: chainList.map((c) => c.name), p: list.map((p) => [p[0], p[1], makerIdx.get(p[2]), ...p.slice(3)]) };
 };
 put("products.json", pack(products.filter((p) => p[3] >= POPULAR)));
-put("products-rest.json", pack(products.filter((p) => p[3] < POPULAR)));
+// בשני חלקים: באירוח של Cloudflare קובץ אחד מוגבל ל-25MB
+const rest = products.filter((p) => p[3] < POPULAR), half = Math.ceil(rest.length / 2);
+put("products-rest.json", pack(rest.slice(0, half)));
+put("products-rest2.json", pack(rest.slice(half)));
 put("buckets.json", buckets.map(String));
 
 const week = weekMoves(db); // מה התייקר השבוע; null עד שיש שני ימים להשוות
@@ -283,6 +280,7 @@ const week = weekMoves(db); // מה התייקר השבוע; null עד שיש ש
     hist: (bc) => { const n = lastQ?.get(Number(bc), today - 3), o = oldQ?.get(Number(bc), today - 35, today - 28); return n?.avg && o?.avg ? { now: n.avg / 100, old: o.avg / 100 } : null; },
   });
   writeFileSync(REPORTS, JSON.stringify(s.reports));
+  finishIndex(OUT, V);
   put("reports.json", s.reports);
   console.log(`דפים למנועי חיפוש: ${s.products.toLocaleString()} מוצרים, ${s.cities} ערים, ${s.chains} רשתות במדד, ${s.guides} מדריכים, ${s.recipes} מתכונים`);
 }

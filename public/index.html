@@ -36,9 +36,9 @@
   <link rel="alternate" hreflang="ar" href="https://zolbasal.com/ar/">
   <link rel="alternate" hreflang="en" href="https://zolbasal.com/en/">
   <link rel="alternate" hreflang="x-default" href="https://zolbasal.com/">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600;700;800&family=Secular+One&family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preload" href="fonts/secular-he.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/assistant-he.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/assistant-la.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -49,7 +49,7 @@
     <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="תפריט" aria-expanded="false" aria-controls="menu">
       <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
     </button>
-    <a class="logo" href="#/" aria-label="דף הבית">
+    <a class="logo" href="#/" aria-label="זול בסל: דף הבית">
       <span class="logo-mark"><svg viewBox="60 85 392 316" width="24" height="24" aria-hidden="true"><path d="M158 205a98 98 0 0 1 196 0" fill="none" stroke="currentColor" stroke-width="26"/><path fill="currentColor" fill-rule="evenodd" d="M77 205h358v31h-23l-33 153H133L100 236H77zM186 256l8 102h22l-8-102zM245 256v102h22V256zM304 256l-8 102h22l8-102z"/></svg></span>
       <span class="logo-text he-only">זול <b>בסל</b></span><span class="logo-text tr-only">Zol <b>BaSal</b></span>
     </a>
@@ -98,6 +98,10 @@
   <div class="menu-scrim" id="menuScrim" hidden></div>
 
   <main id="app" tabindex="-1"></main>
+  <script>
+    // דף הבית מוכן מראש בתוך ה-HTML. בכניסה ישירה למסך אחר מנקים אותו לפני שהוא מצויר
+    if (/^#\/\w/.test(location.hash)) document.getElementById("app").textContent = "";
+  </script>
 
   <!-- נגישות -->
   <button class="a11y-btn" id="a11yBtn" type="button" aria-label="תפריט נגישות" aria-expanded="false" aria-controls="a11yPanel">♿</button>

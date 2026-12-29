@@ -1,0 +1,17 @@
+// אירוח האתר ב-Cloudflare (חינם, בלי הגבלת כניסות לקבצים). מתפרסם מתוך dist בידי GitHub Actions
+{
+  "name": "zolbasal",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "../dist",
+    "binding": "ASSETS",
+    // הכתובות נשארות בדיוק כמו שגוגל כבר מכיר אותן (‎/about.html‎ ולא ‎/about‎)
+    "html_handling": "none",
+    "not_found_handling": "none",
+    // רק הסרטון עובר דרך הקוד: אייפון חייב הורדה בחלקים, והקבצים הסטטיים לא תומכים בזה
+    "run_worker_first": ["/about.mp4"]
+  }
+}

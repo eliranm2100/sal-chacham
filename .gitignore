@@ -12,3 +12,5 @@ tools/video/*.mp3
 tools/video/*.wav
 tools/video/*.mp4
 tools/video/*.jpg
+
+.wrangler/

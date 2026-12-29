@@ -26,8 +26,8 @@ let fullReady = null;
 // הקובץ השני גדול, ולכן נטען רק כשצריך אותו (חיפוש, מוצר נדיר) או כשהדף כבר נרגע (op: "warm").
 // אם הטעינה נכשלה, הניסיון הבא מתחיל מחדש
 const once = (f) => { let p = null; return () => (p ||= f().catch((e) => { p = null; throw e; })); };
-const restJ = once(() => getJSON("products-rest.json"));
-const fullList = once(() => Promise.all([mainList, restJ().then(unpack)]).then(([a, b]) => a.concat(b)));
+const restJ = once(() => Promise.all([getJSON("products-rest.json"), getJSON("products-rest2.json")]));
+const fullList = once(() => Promise.all([mainList, restJ().then((l) => l.map(unpack))]).then(([a, b]) => a.concat(...b)));
 // האינדקס המלא (כבד) נבנה רק כשמחפשים, כדי שהשוואת סל, ברקודים ומוצרים דומים לא יחכו לו
 const fullIdx = once(() => mainIdx.then(fullList).then((l) => buildIndex(l, textOf, aliasOf)).then((ix) => (fullReady = ix)));
 const pop = (p) => p[4] * 10000 + p[3];
@@ -37,7 +37,7 @@ const fullMap = once(() => fullList().then((l) => new Map(l.map((p) => [p[0], p]
 // מילה → כל המוצרים שהשם שלהם מכיל אותה (למוצרים דומים): נבנה פעם אחת, ואז כל שאילתה מיידית
 // (במקום חיפוש חכם מלא לכל מוצר בסל, שבסל של 50 מוצרים לקח יותר מדקה)
 // שמות כל היצרנים והמותגים (מתוך קובץ המוצרים), לזיהוי מותג בתחילת שם המוצר
-const brandNames = () => Promise.all([mainJ, restJ()]).then(([a, b]) => [...a.m, ...b.m]);
+const brandNames = () => Promise.all([mainJ, restJ()]).then(([a, b]) => [a, ...b].flatMap((j) => j.m));
 // מילים כלליות שרשומות לפעמים כשם יצרן, אבל הן סוג המוצר עצמו
 const GENERIC = new Set(["שמן", "חלב", "מים", "יין", "לחם", "גבינה", "עוף", "בשר", "דגים", "קפה", "תה", "סוכר", "קמח", "אורז", "פסטה", "ירקות", "פירות", "ביצים", "מלח", "דבש", "טחינה", "חומוס"]);
 const brandSet = once(() => brandNames().then((l) => new Set(l.map((m) => String(m).replace(/בע.?.?מ|[|"'()]/g, " ").replace(/\s+/g, " ").trim()).filter((m) => m.length > 1 && !GENERIC.has(m)))));

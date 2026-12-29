@@ -2,150 +2,93 @@
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800;900&display=block" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0}
-body{width:1080px;height:1080px;overflow:hidden;font-family:Rubik,"Segoe UI Emoji",sans-serif;color:#16212b;background:#fff}
+body{width:1080px;height:1350px;overflow:hidden;font-family:Rubik,"Segoe UI Emoji",sans-serif;color:#12352a}
 #s{position:absolute;inset:0;overflow:hidden}
-.a{position:absolute}
-.c{position:absolute;transform-origin:center;display:flex;align-items:center;justify-content:center;text-align:center;white-space:nowrap}
-svg{position:absolute;overflow:visible}
-#cap{position:absolute;left:60px;right:60px;bottom:44px;display:flex;justify-content:center;z-index:50}
-#cap span{background:#16212bee;color:#fff;font-weight:700;font-size:46px;line-height:1.3;padding:16px 36px;border-radius:30px;text-align:center;max-width:960px;text-wrap:balance}
-.phone{position:absolute;width:470px;height:850px;border-radius:58px;background:#16212b;padding:14px;box-shadow:0 30px 70px #0a3d2a40}
-.scr{position:relative;width:100%;height:100%;border-radius:46px;background:#fff;overflow:hidden}
-.top{height:74px;display:flex;align-items:center;justify-content:space-between;padding:12px 22px 0;border-bottom:2px solid #e4e9ee;font-weight:800;font-size:27px}
-.top b{color:#0e7a52}
-.cart{position:relative;width:48px;height:48px;border-radius:15px;background:#0e7a52;display:grid;place-items:center;font-size:25px}
-.cart i{position:absolute;top:-9px;right:-9px;min-width:27px;height:27px;border-radius:14px;background:#e5484d;color:#fff;font:800 17px Rubik;display:grid;place-items:center}
-.row{position:absolute;left:18px;right:18px;border-radius:22px;border:2px solid #e4e9ee;background:#fff;display:flex;align-items:center;gap:14px;padding:0 16px;font-weight:700;font-size:25px}
-.btn{position:absolute;left:18px;right:18px;border-radius:22px;background:linear-gradient(135deg,#0e7a52,#17a06c);color:#fff;font-weight:800;font-size:25px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.25}
-.e{font-size:44px}
-.step{position:absolute;top:60px;right:50px;background:#0e7a52;color:#fff;font-weight:800;font-size:44px;border-radius:26px;padding:12px 30px}
-.note{position:absolute;top:22px;left:26px;font-size:22px;color:#5f6b76;font-weight:500}
-.pl{margin-inline-start:auto;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:32px;font-weight:700}
+.f{position:absolute;inset:0}
+.w{position:absolute;left:60px;right:60px;display:flex;flex-wrap:wrap;justify-content:center;gap:0 .26em;font-weight:900;line-height:1.08;text-align:center;letter-spacing:-.02em}
+.w span{display:inline-block;white-space:nowrap}
+.hl{background:#d9f77e;color:#12352a;border-radius:.16em;padding:0 .16em}
+.rc{position:absolute;width:440px;background:#fff;color:#1c2b26;padding:38px 34px 30px;font-size:30px;font-weight:500;box-shadow:0 40px 90px #0007;transform-origin:50% 100%}
+.rc:after{content:"";position:absolute;left:0;right:0;bottom:-19px;height:20px;background:linear-gradient(135deg,#fff 50%,#0000 50%) 0 0/28px 20px,linear-gradient(225deg,#fff 50%,#0000 50%) 0 0/28px 20px}
+.rc h3{font-size:40px;font-weight:900;text-align:center;padding-bottom:18px;border-bottom:4px dashed #c9d2ce;margin-bottom:14px}
+.rc p{padding:7px 0;display:flex;gap:12px;align-items:center}.rc p:before{content:"✓";color:#17a06c;font-weight:900}
+.rc .t{border-top:4px dashed #c9d2ce;margin-top:14px;padding-top:16px;text-align:center;font-weight:900;font-size:96px;letter-spacing:-.03em;line-height:1.1;direction:ltr}
+.ph{position:absolute;left:50%;top:330px;width:600px;height:1190px;margin-left:-300px;border-radius:84px;background:#0b1f18;padding:18px;box-shadow:0 60px 120px #0a3d2a66,inset 0 0 0 3px #46635a}
+.sc{position:relative;width:100%;height:100%;border-radius:67px;background:#fff;overflow:hidden}
+.sc img{position:absolute;left:0;top:0;width:100%}
+.tap{position:absolute;width:110px;height:110px;margin:-55px;border-radius:50%;background:#12352a55;border:6px solid #fff}
+.logo{position:absolute;left:50%;border-radius:23%;box-shadow:0 40px 90px #0006}
+.small{position:absolute;left:0;right:0;text-align:center;font-weight:500;font-size:30px}
+.tag{position:absolute;font-weight:900;direction:ltr;white-space:nowrap}
 </style>
-<div id="s"></div><div id="cap"></div>
+<div id="s"></div>
 <script>
-const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
-const pr=(t,a,d)=>cl((t-a)/d);                       // התקדמות 0..1 מזמן a במשך d
-const ez=(x)=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
-const back=(x)=>x<=0?0:x>=1?1:1+2.7*Math.pow(x-1,3)+1.7*Math.pow(x-1,2);
-const L=(a,b,x)=>a+(b-a)*x;
-const at=(x,y,html,o={})=>`<div class="c" style="left:${x}px;top:${y}px;width:0;height:0;font-size:${o.f||60}px;font-weight:${o.w||800};color:${o.c||"#16212b"};transform:scale(${o.s??1}) rotate(${o.r||0}deg);opacity:${o.o??1}"><div style="${o.st||""}">${html}</div></div>`;
-const bg=(a,b)=>`<div class="a" style="inset:0;background:linear-gradient(180deg,${a},${b})"></div>`;
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), pr=(t,a,d)=>cl((t-a)/d), out=x=>1-Math.pow(1-x,4), mix=(a,b,p)=>a+(b-a)*p;
+const back=x=>x<=0?0:x>=1?1:1+2.4*Math.pow(x-1,3)+1.4*Math.pow(x-1,2);
+const DARK="background:radial-gradient(120% 90% at 50% 20%,#1c5341,#0c261d 75%)", LIGHT="background:linear-gradient(160deg,#f4fbe3,#dff3e9 60%,#c9ecd9)", LIME="background:#d9f77e";
+const SCREENS=["home","city","s0","s1","q0","q1","k0","k1","cmpT","dealsT"];
+let TL,S={};
+// מילים שנכנסות בדיוק כשהן נאמרות
+const words=(s,t,{top,size,color="#fff",hl=[],from=0,to=99,rise=70,br=-1})=>`<div class="w" style="top:${top}px;font-size:${size}px;color:${color}">${s.words.slice(from,to).map(([w,at],i)=>{const p=pr(t,at-.07,.26);
+  return `<span class="${hl.includes(i+from)?"hl":""}" style="opacity:${cl(p*3)};transform:translateY(${(1-back(p))*rise}px) scale(${mix(.7,1,back(p))})">${w}</span>${i+from===br?'<i style="flex-basis:100%"></i>':""}`}).join("")}</div>`;
+const img=(n,y=0,o=1)=>`<img src="screens/${n}.jpg" style="opacity:${o};transform:translateY(${y}px)">`;
+const K=564/390; // פיקסל באפליקציה ← פיקסל בסרטון
+const tap=(t,at,x,y)=>{const p=(t-at+.28)/.6; if(p<0||p>1)return""; const q=Math.sin(Math.PI*p);return `<div class="tap" style="left:${x*K}px;top:${y*K}px;opacity:${q};transform:scale(${mix(1.7,.75,out(cl(p*2)))})"></div>`};
+const phone=(inner,{y=0,r=0,rx=0,s=1}={})=>`<div class="ph" style="transform:perspective(2200px) translateY(${y}px) rotateY(${r}deg) rotateX(${rx}deg) scale(${s})"><div class="sc">${inner}</div></div>`;
+const at=(s,p)=>s.start+p*(s.end-s.start);
+const ITEMS=["חלב 3%","לחם אחיד","קוטג'","אורז","ספגטי","קפה נמס","נייר טואלט","ועוד 9 מוצרים"];
 
-// ---------- דנה ----------
-function dana(x,y,s,o={}){
-  const t=o.t||0,blink=(t%2.9)<.13,m=o.mood||"happy",by=Math.sin(t*(o.walk?11:3))*(o.walk?7:3),leg=o.walk?Math.sin(t*11)*24:0;
-  const la=o.la||[-75,70],ra=o.ra||[75,70];        // קצות הידיים ביחס לכתפיים
-  const eye=(ex)=>blink||m==="joy"?`<path d="M${ex-11} -402 q11 ${m==="joy"?-14:9} 22 0" stroke="#2b1d16" stroke-width="6" fill="none" stroke-linecap="round"/>`:
-    m==="shock"?`<circle cx="${ex}" cy="-402" r="17" fill="#fff" stroke="#2b1d16" stroke-width="4"/><circle cx="${ex}" cy="-402" r="7" fill="#2b1d16"/>`:
-    `<ellipse cx="${ex}" cy="-402" rx="8" ry="11" fill="#2b1d16"/><circle cx="${ex+3}" cy="-406" r="3" fill="#fff"/>${m==="tired"?`<path d="M${ex-15} -412 h30" stroke="#eab590" stroke-width="13"/><path d="M${ex-14} -405 h28" stroke="#2b1d16" stroke-width="4"/>`:""}`;
-  const mouth={happy:`<path d="M-20 -368 q20 22 40 0" stroke="#a23b3b" stroke-width="6" fill="none" stroke-linecap="round"/>`,
-    joy:`<path d="M-26 -374 h52 q-4 36 -26 36 t-26 -36z" fill="#a23b3b"/><path d="M-20 -374 h40 v8 h-40z" fill="#fff"/>`,
-    shock:`<ellipse cx="0" cy="-355" rx="13" ry="18" fill="#a23b3b"/>`,
-    tired:`<path d="M-18 -356 q18 -16 36 0" stroke="#a23b3b" stroke-width="6" fill="none" stroke-linecap="round"/>`}[m];
-  const brow=m==="shock"?-14:m==="tired"?4:0;
-  return `<svg style="left:${x}px;top:${y}px" width="1" height="1"><g transform="scale(${(o.flip?-1:1)*s} ${s})">
-  <ellipse cx="0" cy="4" rx="95" ry="13" fill="#0002"/>
-  <path d="M-24 -110 L${-26+leg} -8" stroke="#eab590" stroke-width="24" stroke-linecap="round"/><path d="M24 -110 L${26-leg} -8" stroke="#eab590" stroke-width="24" stroke-linecap="round"/>
-  <path d="M${-40+leg} -4 h30" stroke="#e5484d" stroke-width="19" stroke-linecap="round"/><path d="M${12-leg} -4 h30" stroke="#e5484d" stroke-width="19" stroke-linecap="round"/>
-  <g transform="translate(0 ${by})">
-  <path d="M-84 -420 Q-92 -510 0 -512 Q92 -510 84 -420 L92 -318 Q60 -300 40 -322 L-40 -322 Q-60 -300 -92 -318z" fill="#5a3825"/>
-  <rect x="-17" y="-340" width="34" height="42" fill="#dfa37c"/>
-  <path d="M-46 -306 Q0 -286 46 -306 Q66 -298 70 -262 L96 -96 Q0 -66 -96 -96 L-70 -262 Q-66 -298 -46 -306z" fill="#7c5cd6"/>
-  <path d="M-80 -196 Q0 -174 80 -196" stroke="#9d83e6" stroke-width="10" fill="none"/>
-  <ellipse cx="0" cy="-400" rx="70" ry="74" fill="#f3c3a0"/>
-  <path d="M-72 -404 Q-76 -482 0 -484 Q76 -482 72 -404 Q56 -446 10 -458 Q-34 -452 -72 -404z" fill="#6b4430"/>
-  <circle cx="-42" cy="-374" r="12" fill="#f29a8c" opacity=".65"/><circle cx="42" cy="-374" r="12" fill="#f29a8c" opacity=".65"/>
-  ${eye(-27)}${eye(27)}
-  <path d="M-40 ${-428+brow} q13 -9 25 -2 M40 ${-428+brow} q-13 -9 -25 -2" stroke="#4a2d1e" stroke-width="5" fill="none" stroke-linecap="round"/>
-  ${mouth}
-  <path d="M-58 -278 Q${-80+la[0]*.2} ${-250+la[1]*.6} ${-58+la[0]} ${-278+la[1]}" stroke="#6a4bc4" stroke-width="28" fill="none" stroke-linecap="round"/><circle cx="${-58+la[0]}" cy="${-278+la[1]}" r="17" fill="#f3c3a0"/>
-  <path d="M58 -278 Q${80+ra[0]*.2} ${-250+ra[1]*.6} ${58+ra[0]} ${-278+ra[1]}" stroke="#6a4bc4" stroke-width="28" fill="none" stroke-linecap="round"/><circle cx="${58+ra[0]}" cy="${-278+ra[1]}" r="17" fill="#f3c3a0"/>
-  ${o.hold||""}</g></g></svg>`;
+function receipts(t){
+  const a=S.same,b=S.p1,c=S.p2, e1=out(pr(t,a.start,.55)), e2=out(pr(t,a.start+.22,.55));
+  const n1=out(pr(t,b.words[2][1]-.05,1)), n2=out(pr(t,c.words[2][1]-.05,.75)), hit=pr(t,c.words[2][1]+.05,.45), sh=t>c.words[2][1]?Math.sin(t*75)*13*(1-hit):0;
+  const f1=pr(t,b.start,.3)-pr(t,c.start,.3), f2=pr(t,c.start,.3);
+  const card=(x,e,rot,f,name,n,val,col)=>`<div class="rc" style="left:${x}px;top:470px;transform:translateY(${(1-e)*1100-f*26}px) rotate(${mix(rot*5,rot,e)}deg) scale(${1+f*.07});z-index:${f>.5?3:1}"><h3>${name}</h3>${ITEMS.map((i,k)=>`<p style="opacity:${pr(t,a.start+.35+k*.09,.2)}">${i}</p>`).join("")}<div class="t" style="color:${n?col:"#b8c4bf"}">${n?"₪"+Math.round(val*n):"₪???"}</div></div>`;
+  let h=`<div class="f" style="${DARK};transform:translateX(${sh}px)">`;
+  if(t<b.start) h+=words(a,t,{top:125,size:100,hl:[4],br:1});
+  else if(t<c.start) h+=words(b,t,{top:120,size:120,to:2})+(n1?"":"");
+  else h+=words(c,t,{top:120,size:120,to:2});
+  return h+card(575,e1,-2,f1,"סופר א׳",n1,209,"#0e7a52")+card(65,e2,2,f2,"סופר ב׳",n2,270,"#e5484d")
+   +`<div class="small" style="bottom:46px;color:#bfe0d2;font-size:26px">16 מוצרי יסוד · מחירים ארציים שפרסמו שתי רשתות · 29.12.2026</div></div>`;
 }
-// ---------- סלי, הסל החכם ----------
-function sali(x,y,s,o={}){
-  const t=o.t||0,b=Math.sin(t*4)*8,bl=(t%3.3)<.13,wv=Math.sin(t*9)*18,sq=1+Math.sin(t*4)*.02;
-  return (o.glow?`<div class="a" style="left:${x-185*s}px;top:${y-215*s}px;width:${370*s}px;height:${370*s}px;border-radius:50%;background:#fff"></div>`:"")+`<svg style="left:${x}px;top:${y}px" width="1" height="1"><g transform="scale(${s*(o.flip?-1:1)} ${s})"><ellipse cx="0" cy="118" rx="${88-b}" ry="12" fill="#0002"/>
-  <g transform="translate(0 ${b}) scale(${sq} ${2-sq})">
-  <path d="M-62 -62 Q-56 -150 0 -150 Q56 -150 62 -62" stroke="#0a7a53" stroke-width="16" fill="none"/>
-  <path d="M-92 20 Q-136 ${10} -${132} ${40}" stroke="#0e7a52" stroke-width="17" fill="none" stroke-linecap="round"/>
-  <path d="M92 20 Q128 0 ${140} ${-44+wv}" stroke="#0e7a52" stroke-width="17" fill="none" stroke-linecap="round"/><circle cx="140" cy="${-44+wv}" r="15" fill="#17a06c"/>
-  <path d="M-34 92 v20 M34 92 v20" stroke="#0a7a53" stroke-width="17" stroke-linecap="round"/>
-  <path d="M-108 -66 H108 L90 76 Q86 98 62 98 H-62 Q-86 98 -90 76z" fill="#17a06c"/><rect x="-118" y="-82" width="236" height="30" rx="15" fill="#0e7a52"/>
-  ${bl||o.joy?`<path d="M-50 -6 q14 -16 28 0 M22 -6 q14 -16 28 0" stroke="#0b2c20" stroke-width="7" fill="none" stroke-linecap="round"/>`:`<circle cx="-36" cy="-8" r="19" fill="#fff"/><circle cx="36" cy="-8" r="19" fill="#fff"/><circle cx="-33" cy="-6" r="10" fill="#0b2c20"/><circle cx="39" cy="-6" r="10" fill="#0b2c20"/><circle cx="-29" cy="-10" r="4" fill="#fff"/><circle cx="43" cy="-10" r="4" fill="#fff"/>`}
-  <circle cx="-62" cy="22" r="11" fill="#ff9d8f" opacity=".8"/><circle cx="62" cy="22" r="11" fill="#ff9d8f" opacity=".8"/>
-  <path d="M-24 22 q24 34 48 0z" fill="#0b2c20"/></g></g></svg>`;
-}
-const phone=(x,y,html,n=0,s=1)=>`<div class="phone" style="left:${x}px;top:${y}px;transform:scale(${s})"><div class="scr"><div class="top"><span>זול <b>בסל</b></span><span class="cart">🛒${n?`<i>${n}</i>`:""}</span></div>${html}</div></div>`;
-// אצבע שנוגעת במסך
-const tap=(x,y,t,when)=>{const p=t-when; if(p<-.7||p>.7)return ""; const k=p<0?ez(cl(1+p/.7)):1,o=p>.35?1-(p-.35)/.35:k; return (p>0?`<div class="a" style="left:${x-60}px;top:${y-60}px;width:120px;height:120px;border-radius:50%;border:8px solid #17a06c;transform:scale(${.3+p*1.6});opacity:${cl(1-p*1.6)}"></div>`:"")+at(x+14+(1-k)*120,y+46+(1-k)*170,"👆",{f:84,o,s:p>-.05&&p<.12?.85:1});};
-const confetti=(t,n=46)=>Array.from({length:n},(_,i)=>{const r=(k)=>{const v=Math.sin(i*127.1+k*311.7)*43758.5;return v-Math.floor(v)};return `<div class="a" style="left:${r(1)*1080+Math.sin(t*2+i)*24}px;top:${((r(2)*1100+t*(150+r(3)*170))%1150)-50}px;width:16px;height:26px;border-radius:5px;background:${["#e5484d","#f0a500","#17a06c","#7c5cd6","#38a3e0"][i%5]};transform:rotate(${t*200*(r(4)-.5)+i*40}deg)"></div>`}).join("");
-const icon=(x,y,s,r=0)=>`<div class="c" style="left:${x}px;top:${y}px;width:0;height:0;transform:scale(${s}) rotate(${r}deg)"><img src="icon-512.png" style="width:300px;border-radius:70px;box-shadow:0 24px 60px #0006"></div>`;
-const shelves=()=>[90,290].map((y,j)=>`<div class="a" style="left:0;right:0;top:${y+106}px;height:22px;background:#c98d55;box-shadow:0 7px 0 #a8713f"></div>`+Array.from({length:9},(_,i)=>at(62+i*120,y+52,["🥫","🧃","🍪","🧀","🍅","🥚","🍫","🧴","🥨","🍝","🍯","🥒"][(i*5+j*3)%12],{f:82})).join("")).join("");
-const floor=(y,c)=>`<div class="a" style="left:0;right:0;top:${y}px;bottom:0;background:${c}"></div>`;
-
 const R={
-dana(t,d){const w=ez(pr(t,.1,1.9)),x=L(1220,540,w),walk=w>0&&w<1,b=back(pr(t,1.9,.5));
- return bg("#fff3dc","#ffe6bd")+shelves()+floor(690,"#f6d9a8")+dana(x,850,.93,{t,walk,ra:[66,60],hold:`<g transform="translate(124 -190)"><path d="M-38 0 Q0 -66 38 0" stroke="#c33" stroke-width="8" fill="none"/><path d="M-48 0 H48 L38 52 H-38z" fill="#e5484d"/></g>`})
- +`<div class="a" style="left:120px;top:330px;width:290px;height:190px;border-radius:95px;background:#fff;box-shadow:0 10px 30px #0002;transform:scale(${b});transform-origin:100% 100%"></div>`+at(265,425,"🥛 🍞",{f:92,s:b})+[0,1].map(i=>`<div class="a" style="left:${418+i*34}px;top:${500+i*22}px;width:${30-i*10}px;height:${30-i*10}px;border-radius:50%;background:#fff;transform:scale(${b})"></div>`).join("")},
-receipt(t,d){const g=ez(pr(t,.2,d*.75)),len=g*1500,sum=Math.round(20+g*467),v=Math.min(len,560),h=Math.max(0,len-560);
- const items=["🥛 חלב","🍞 לחם","🍫 שוקולד","🧀 גבינה","🥨 חטיף","🍪 עוגיות","🧃 מיץ","🍅 עגבניות","🧴 שמפו","🍝 פסטה","🍯 דבש","🥫 שימורים","🥚 ביצים"];
- return bg("#ffe9e4","#ffd5cc")+floor(740,"#f0b9ab")+
- `<div class="a" style="left:330px;top:${190}px;width:300px;height:${v}px;background:#fff;box-shadow:0 8px 24px #0003;overflow:hidden;font:600 31px Rubik;padding:0 26px"><div style="position:absolute;bottom:20px;left:26px;right:26px;line-height:54px">${items.map(i=>`<div style="border-bottom:3px dashed #ddd">${i}</div>`).join("")}</div></div>`
- +(h?`<div class="a" style="left:330px;top:750px;width:300px;height:34px;background:#eee"></div><div class="a" style="left:${630-300-h}px;top:772px;width:${300+h}px;height:64px;background:repeating-linear-gradient(90deg,#fff 0 40px,#eee 40px 44px);border-radius:32px 0 0 32px;box-shadow:0 8px 14px #0002"></div>`:"")
- +`<div class="a" style="left:275px;top:70px;width:410px;height:136px;border-radius:26px;background:#3a4652"></div><div class="a" style="left:305px;top:186px;width:350px;height:14px;border-radius:7px;background:#16212b"></div>`+at(480,128,`₪${sum}`,{f:80,c:"#7dffb9",w:900})
- +dana(860,850,.98,{t,mood:g>.25?"shock":"happy",la:g>.25?[-2,-70]:[-60,70],ra:g>.25?[2,-70]:[60,70]})+(g>.4?at(1000,300+Math.sin(t*14)*5,"❗",{f:110,s:back(pr(t,d*.35,.4))}):"")+`<div class="note">המחירים להמחשה</div>`},
-street(t,d){const a=back(pr(t,d*.18,.5)),b=back(pr(t,d*.62,.5)),j=t>d*.62?Math.abs(Math.sin((t-d*.62)*8))*34*cl(1.6-(t-d*.62)):0;
- const shop=(x,col,name)=>`<div class="a" style="left:${x}px;top:270px;width:350px;height:450px;background:#fff;border-radius:18px 18px 0 0;border:8px solid ${col}"><div style="height:92px;background:${col};color:#fff;font:800 46px Rubik;display:grid;place-items:center">${name}</div><div style="display:flex">${Array.from({length:6},(_,i)=>`<i style="flex:1;height:46px;border-radius:0 0 30px 30px;background:${i%2?"#fff":col};box-shadow:0 4px 5px #0002"></i>`).join("")}</div><div style="margin:52px auto 0;width:150px;height:244px;background:#cfeaf7;border:7px solid #89a;border-bottom:0"></div></div>`;
- return bg("#bfe6fb","#eaf8ff")+at(200+t*14,130,"☁️",{f:130})+at(800-t*10,90,"☁️",{f:96})+shop(690,"#e5484d","סופר א׳")+shop(40,"#0e7a52","סופר ב׳")+floor(720,"#8c979f")+Array.from({length:7},(_,i)=>`<div class="a" style="left:${i*170+20}px;top:872px;width:100px;height:12px;background:#fff"></div>`).join("")
- +at(865,205,"₪487",{f:84,s:a,c:"#fff",st:"background:#e5484d;padding:8px 32px;border-radius:26px"})+at(215,205,"₪412",{f:84,s:b*(1+.05*Math.sin(t*8)),c:"#fff",st:"background:#0e7a52;padding:8px 32px;border-radius:26px"})
- +dana(540,850-j,.8,{t,mood:t>d*.55?"shock":"happy",flip:t>d*.4,la:t>d*.55?[-20,-60]:[-60,75],ra:t>d*.55?[20,-60]:[60,75]})+`<div class="note">אותו סל · המחירים להמחשה</div>`},
-tired(t,d){const g=ez(pr(t,.1,d*.34)),sn=pr(t,d*.3,d*.7),q=pr(t,d*.58,.5);
- const pts=[[120,560],[300,470],[430,500],[620,330],[760,350],[960,120]],n=g*5,k=Math.floor(n),f=n-k;const P=pts.slice(0,k+1);if(k<5)P.push([L(pts[k][0],pts[k+1][0],f),L(pts[k][1],pts[k+1][1],f)]);const e=P[P.length-1];
- return bg("#e9e4fb","#d5ccf4")+`<svg width="1080" height="1080" style="left:0;top:0"><path d="M80 90 V620 H1010" stroke="#b3a6e0" stroke-width="8" fill="none" stroke-linecap="round"/><polyline points="${P.map(p=>p.join()).join(" ")}" fill="none" stroke="#e5484d" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/></svg>`
- +at(e[0],e[1]-52,"🛒",{f:92,r:-14+Math.sin(t*10)*4})+at(230,150,"מחירים",{f:56,c:"#e5484d",s:back(pr(t,.2,.4))})
- +floor(760,"#bfb3ea")+at(L(190,330,sn),806,`<span style="display:inline-block;transform:scaleX(-1)">🐌</span>`,{f:130,s:back(pr(t,d*.28,.4))})+at(L(190,330,sn)-10,700,"משכורת",{f:42,c:"#fff",st:"background:#7c5cd6;border-radius:16px;padding:4px 20px",s:back(pr(t,d*.32,.4))})
- +dana(720,850,.92,{t:t*.7,mood:"tired",la:[-30,110],ra:[30,110]})+[["🏪",560,330],["❓",905,360],["🏪",930,520],["❓",530,500]].map(([x,a,b],i)=>at(a,b+Math.sin(t*3+i)*12,x,{f:84,s:back(cl(q*2-i*.25))})).join("")},
-logo(t,d){const a=back(pr(t,.1,.6));return bg("#0e7a52","#16c088")+`<svg width="1080" height="1080" style="left:0;top:0"><g transform="translate(540 400) rotate(${t*14})">${Array.from({length:12},(_,i)=>`<path d="M0 0 L-70 -1100 L70 -1100z" fill="#fff" opacity=".09" transform="rotate(${i*30})"/>`).join("")}</g></svg>`+icon(540,300,a*1.05,(1-a)*-90)+at(540,570,"זול בסל",{f:170,w:900,c:"#fff",s:back(pr(t,.45,.5))})+sali(890,790,back(pr(t,.8,.5))*.72,{t,joy:1,glow:1})+["✨","⭐","✨"].map((x,i)=>at([190,900,300][i],[230,220,110][i],x,{f:80,s:back(pr(t,.6+i*.15,.4))*(1+.12*Math.sin(t*5+i))})).join("")},
-data(t,d){const cx=540,cy=560,N=8,big=back(pr(t,d*.72,.5));let h=bg("#e6f7f0","#c9eeDf");
- for(let i=0;i<N;i++){const an=Math.PI*(1.04-(i/(N-1))*1.08),x=cx+Math.cos(an)*430,y=cy+60-Math.sin(an)*440;h+=at(x,y,"🏪",{f:112,s:back(pr(t,.1+i*.09,.4))});
-  for(let k=0;k<4;k++){const st=d*.24+i*.13+k*1.15,p=pr(t,st,.95);if(p>0&&p<1){const q=ez(p);h+=at(L(x,cx,q),L(y,cy-70,q)-Math.sin(q*Math.PI)*70,k%2?"🏷️":"📄",{f:66,r:q*200,s:1-q*.35})}}}
- return h+sali(cx,cy+45,1.5*(1+.03*Math.sin(t*12)*cl(t-d*.3)),{t,joy:t>d*.72})+at(540,860,"הכול במקום אחד",{f:62,c:"#fff",s:big,st:"background:#0e7a52;border-radius:30px;padding:10px 40px"})},
-city(t,d){const w="חיפה",n=Math.floor(pr(t,d*.36,d*.2)*w.length+.01),sel=t>d*.72,inn=ez(pr(t,0,.6));
- const rows=n?[["📍","חיפה"]]:[["🌍","כל הארץ"],["📍","תל אביב - יפו"],["📍","ירושלים"],["📍","חיפה"]];
- return bg("#e9f7ff","#cfeafb")+steps(1,"בוחרים עיר",t)+phone(90,L(1000,20,inn),`<div style="text-align:center;font-size:84px;margin-top:34px">📍</div><div style="text-align:center;font:800 34px Rubik;margin-top:6px">איפה אתם עושים קניות?</div><div class="row" style="top:312px;height:78px;border-color:#0e7a52;font-size:30px">${n?w.slice(0,n)+(t%.8<.4?"|":""):`<span style="color:#98a3ad;font-weight:500">שם עיר או יישוב...</span>`}</div>${rows.map(([e,c],i)=>`<div class="row" style="top:${410+i*92}px;height:80px;${sel&&n?"background:#e6f7f0;border-color:#0e7a52":""}">${e} ${c}${sel&&n?`<span class="pl" style="color:#0e7a52">✓</span>`:""}</div>`).join("")}`)+sali(815,640,1.35,{t,flip:1})+tap(320,560,t,d*.72)},
-search(t,d){const w="חלב",n=Math.floor(pr(t,.3,d*.2)*3+.01),T=[.5,.64,.78].map(p=>p*d),k=T.filter(x=>t>=x).length,scan=t>d*.28&&t<d*.48;
- const P=[["🥛","חלב 3% ליטר"],["🍞","לחם אחיד פרוס"],["🍨","גלידת וניל"]];
- return bg("#fff6e0","#ffe7b3")+steps(2,"בונים סל",t)+phone(90,20,`<div class="row" style="top:96px;height:78px;font-size:30px;border-color:#0e7a52">🔎 ${n?w.slice(0,n):""}<span class="pl" style="background:${scan?"#0e7a52":"#f3f6f8"};transform:scale(${scan?1.2+.1*Math.sin(t*12):1});font-size:28px">📷</span></div>${P.map(([e,c],i)=>{const s=back(pr(t,d*.26+i*.12,.4)),on=t>=T[i];return `<div class="row" style="top:${200+i*160}px;height:142px;transform:scale(${s})"><span style="font-size:78px">${e}</span><span style="font-size:27px">${c}</span><span class="pl" style="background:${on?"#0e7a52":"#e6f7f0"};color:${on?"#fff":"#0e7a52"};width:58px;height:58px">${on?"✓":"＋"}</span></div>`}).join("")}`,k)
- +P.map(([e],i)=>{const p=pr(t,T[i],.7);return p>0&&p<1?at(L(150,820,ez(p)),L(290+i*160,560,p)-Math.sin(p*3.14)*180,e,{f:96,r:p*300}):""}).join("")+sali(815,640,1.35*(1+.12*Math.max(0,...T.map(x=>{const p=t-x-.65;return p>0&&p<.3?Math.sin(p/.3*3.14):0}))),{t,joy:k>0,flip:1})+T.map((x,i)=>tap(155,294+i*160,t,x)).join("")},
-compare(t,d){const T=d*.22,on=t>T+.25,B=[["סופר ב׳",31,"#0e7a52"],["סופר ג׳",35,"#c9d3da"],["סופר ד׳",38,"#c9d3da"],["סופר א׳",43,"#e9a3a5"]];
- return bg("#eafaf2","#c8f0dc")+steps(3,"משווים",t)+phone(90,20,!on?`<div style="font:800 32px Rubik;margin:26px 22px 0">הסל שלי</div>${[["🥛","חלב 3% ליטר"],["🍞","לחם אחיד פרוס"],["🍨","גלידת וניל"]].map(([e,c],i)=>`<div class="row" style="top:${160+i*112}px;height:98px"><span style="font-size:56px">${e}</span>${c}</div>`).join("")}<div class="btn" style="top:650px;height:116px;transform:scale(${t<T?1+.025*Math.sin(t*9):.95})">🏆 איפה הכי זול לקנות את הסל?<br>(3 מוצרים)</div>`
- :`<div style="font:800 29px Rubik;margin:24px 22px 0;line-height:1.25">איפה הכי משתלם לקנות את הסל</div>${B.map(([n,v,c],i)=>{const p=back(pr(t,T+.35+i*.16,.5)),g=ez(pr(t,T+.5+i*.16,.7));return `<div class="row" style="top:${184+i*142}px;height:126px;transform:scale(${p});${i?"":"border:4px solid #0e7a52;background:#e6f7f0"}"><div style="width:100%"><div style="display:flex;justify-content:space-between;font-size:30px"><span>${i?"":"🏆 "}${n}</span><b>₪${Math.round(v*g)}</b></div><div style="margin-top:12px;height:20px;border-radius:10px;background:${c};width:${g*v/43*100}%"></div></div></div>`}).join("")}`,3)
- +sali(815,640,1.35,{t,joy:on,flip:1})+(t>T+1.5?at(815,385,"חוסכים ₪12",{f:58,c:"#fff",s:back(pr(t,T+1.5,.5)),r:-5,st:"background:#e5484d;border-radius:26px;padding:10px 30px"}):"")+tap(320,740,t,T)+`<div class="note" style="left:auto;right:56px;top:862px">המחירים להמחשה</div>`},
-shop(t,d){const T=[.4,.56,.72].map(p=>p*d),k=T.filter(x=>t>=x).length,P=[["🥛","חלב 3% ליטר"],["🍞","לחם אחיד פרוס"],["🍨","גלידת וניל"]];
- return bg("#f1ecff","#dcd1fb")+steps(4,"בסופר",t)+phone(90,20,`<div style="font:800 36px Rubik;margin:26px 22px 0">🛒 מצב קנייה</div><div class="a" style="top:172px;left:18px;right:18px;height:16px;border-radius:8px;background:#e4e9ee"><div style="height:100%;border-radius:8px;background:#17a06c;width:${[0,33,66,100][k]}%"></div></div><div class="a" style="top:200px;right:22px;font:700 25px Rubik">${k} מתוך 3 בעגלה</div>${P.map(([e,c],i)=>{const on=t>=T[i];return `<div class="row" style="top:${252+i*146}px;height:126px;opacity:${on?.6:1}"><span style="width:50px;height:50px;border-radius:50%;border:5px solid #0e7a52;background:${on?"#0e7a52":"#fff"};color:#fff;display:grid;place-items:center;font-size:30px;transform:scale(${on?back(pr(t,T[i],.35)):1})">${on?"✓":""}</span><span style="font-size:58px">${e}</span><span style="${on?"text-decoration:line-through":""}">${c}</span></div>`}).join("")}${k===3?`<div class="btn" style="top:690px;height:84px;font-size:30px;transform:scale(${back(pr(t,T[2]+.2,.4))})">🎉 הכול בעגלה!</div>`:""}`,3)
- +dana(805,850,.98,{t,mood:k===3?"joy":"happy",la:[-90,20],ra:k===3?[60,-110]:[60,75],hold:`<g transform="translate(-160 -262) rotate(-8)"><rect x="-26" y="-46" width="52" height="92" rx="10" fill="#16212b"/><rect x="-20" y="-38" width="40" height="76" rx="4" fill="#7dffb9"/></g>`})+T.map((x,i)=>tap(490,336+i*146,t,x)).join("")},
-deals(t,d){const T=[.2,.3,.4].map(p=>p*d),st=t>d*.72,D=[["🧀","גבינה לבנה","-40%"],["🍫","שוקולד חלב","-55%"],["🧴","שמפו","-35%"]];
- return bg("#fff0ec","#ffd9d0")+steps(0,"ויש עוד",t)+phone(90,20,`<div style="font:800 33px Rubik;margin:26px 22px 0">🔥 מבצעים באזור שלי</div>${D.map(([e,c,p],i)=>`<div class="row" style="top:${166+i*178}px;height:158px;transform:scale(${back(pr(t,T[i],.45))})"><span style="font-size:80px">${e}</span><span style="font-size:27px">${c}<br><b style="background:#e5484d;color:#fff;border-radius:12px;padding:2px 14px;font-size:27px">${p}</b></span><span class="pl" style="font-size:44px;transform:scale(${st&&i===1?1.25*back(pr(t,d*.72,.4)):1})">${st&&i===1?"⭐":`<span style="color:#aab4bd">☆</span>`}</span></div>`).join("")}`,3)+sali(815,660,1.35,{t,joy:st,flip:1})+(st?at(815,380,"המחיר ירד! 🔔",{f:50,c:"#fff",s:back(pr(t,d*.78,.45)),r:4,st:"background:#f0a500;border-radius:26px;padding:10px 26px"}):"")+tap(142,424,t,d*.72)+`<div class="note" style="left:auto;right:56px;top:862px">המבצעים להמחשה</div>`},
-free(t,d){const a=back(pr(t,d*.22,.5)),b=back(pr(t,d*.52,.5));return bg("#0e7a52","#16c088")+at(780,300,`<span style="font-size:150px">₪0</span><br>בחינם`,{f:72,s:a,r:5,c:"#0e7a52",w:900,st:"background:#fff;border-radius:60px;padding:30px 70px;line-height:1.15;box-shadow:0 20px 50px #0003"})+at(300,360,`<span style="font-size:120px">📝🚫</span><br>בלי הרשמה`,{f:60,s:b,r:-5,c:"#16212b",w:900,st:"background:#fff;border-radius:60px;padding:34px 50px;line-height:1.3;box-shadow:0 20px 50px #0003"})+sali(540,725,1.05,{t,joy:1,glow:1})},
-happy(t,d){const g=t>d*.5,h=back(pr(t,d*.52,.5));return bg("#bfe9ff","#eefaff")+at(890,150,"☀️",{f:190,r:t*18})+at(200+t*12,140,"☁️",{f:130})+floor(700,"#8fd67a")+at(110,640,"🌳",{f:260})+at(980,670,"🌷",{f:90})+at(900,790,"🌼",{f:76})
- +dana(560,850,1.08,{t,mood:g?"joy":"happy",la:[-80,40],ra:g?[74,-72]:[66,60],hold:`<g transform="translate(-140 -210)"><path d="M-46 0 Q0 -84 46 0" stroke="#0a7a53" stroke-width="9" fill="none"/><text x="-44" y="-2" font-size="64" direction="ltr" text-anchor="start">🥛</text><text x="-2" y="0" font-size="58" direction="ltr" text-anchor="start">🍞</text><path d="M-60 -14 H60 L48 66 H-48z" fill="#17a06c"/></g>${g?`<text x="132" y="-346" font-size="${120*h}" text-anchor="middle" direction="ltr">🍦</text>`:""}`})
- +(g?["💚","✨","💚"].map((x,i)=>at([300,820,250][i],[330,330,480][i]-((t*40+i*30)%60),x,{f:70,s:h})).join("")+confetti(t-d*.5,26):"")},
-end(t,d){const o=pr(t,d-.5,.5);return bg("#0e7a52","#16c088")+confetti(t)+icon(540,230,back(pr(t,.05,.5))*.85)+at(540,470,"זול בסל",{f:170,w:900,c:"#fff",s:back(pr(t,.25,.5))})+at(540,610,"קונים חכם, משלמים פחות",{f:66,c:"#fff",s:back(pr(t,1.1,.5))})+dana(330,1030,.66,{t,mood:"joy",la:[-50,-90],ra:[50,-90]})+sali(740,900,.92,{t,joy:1,glow:1})}
+ hook(t,s){const z=1+t*.02, x=pr(t,s.words[0][1]-.05,.22), g=pr(t,s.words[1][1]-.1,.3);
+  return `<div class="f" style="${DARK}"><div class="f" style="transform:scale(${z})">
+   <div class="w" style="top:${mix(520,250,out(g))}px;font-size:${mix(330,230,out(g))}px;color:#d9f77e;opacity:${cl(x*4)};transform:scale(${mix(1.8,1,out(x))})"><span>רגע!</span></div>
+   ${words(s,t,{top:590,size:158,from:1,hl:[4]})}</div></div>`},
+ same:receipts,p1:receipts,p2:receipts,
+ diff(t,s){const p=pr(t,s.words[1][1]-.06,.35), k=pr(t,s.words[4][1]-.06,.3);
+  return `<div class="f" style="${LIME}">${words(s,t,{top:190,size:150,color:"#12352a",to:1}).replace("יותר","יותר מ־")}
+   <div class="w" style="top:390px;font-size:350px;white-space:nowrap;direction:ltr;opacity:${cl(p*3)};transform:scale(${mix(.3,1,back(p))}) rotate(${mix(-8,-3,back(p))}deg)"><span>60 ₪</span></div>
+   ${words(s,t,{top:830,size:170,color:"#12352a",from:3,to:4})}
+   <div class="f" style="opacity:${cl(k*3)}">${words(s,t,{top:1060,size:112,color:"#e5484d",from:4})}</div></div>`},
+ who(t,s){let g="";for(let i=0;i<34;i++){const r=(k)=>{const v=Math.sin(i*127.1+k*311.7)*43758.5;return v-Math.floor(v)};const y=((r(1)*1700+(t-s.start)*(120+r(2)*260))%1700)-150;
+   g+=`<div class="tag" style="left:${r(3)*1000-20}px;top:${y}px;font-size:${34+r(4)*52}px;color:#d9f77e;opacity:${.07+r(5)*.16};transform:rotate(${r(6)*24-12}deg)">₪${(r(7)*40+3).toFixed(2)}</div>`}
+  return `<div class="f" style="${DARK}">${g}${words(s,t,{top:390,size:150,hl:[3]})}</div>`},
+ logo(t,s){const a=s.words[0][1], n=s.words[4][1], p=pr(t,a-.05,.5), c=pr(t,s.start,.45);
+  return `<div class="f" style="${DARK}"></div><div class="f" style="${LIGHT};clip-path:circle(${out(c)*110}% at 50% 42%)">
+   <img class="logo" src="icon.png" style="width:330px;margin-left:-165px;top:250px;transform:scale(${back(p)}) rotate(${(1-back(p))*-40}deg)">
+   ${t<n-.1?words(s,t,{top:690,size:92,color:"#12352a",to:4}):`<div class="w" style="top:650px;font-size:250px"><span style="transform:scale(${mix(.6,1,back(pr(t,n-.08,.3)))})">זול</span><span style="color:#0e7a52;opacity:${cl(pr(t,s.words[5][1]-.05,.2)*3)};transform:scale(${mix(.6,1,back(pr(t,s.words[5][1]-.05,.3)))})">בסל</span></div>`}</div>`},
+ city(t,s){const T=at(s,.72), o=pr(t,s.start+.28,.2), z=out(pr(t,s.start-.05,.5));
+  return `<div class="f" style="${LIGHT}">${words(s,t,{top:110,size:150,color:"#12352a",hl:[1]})}${phone(img("home")+img("city",0,o)+tap(t,T,195,530),{y:(1-z)*900,r:mix(28,-7,z)})}</div>`},
+ add(t,s){const T=[.14,.44,.74].map(p=>at(s,p)); const seq=[["s0",s.start-1],["s1",T[0]+.05],["q0",T[0]+.4],["q1",T[1]+.05],["k0",T[1]+.4],["k1",T[2]+.05]];
+  let i=seq.findLastIndex(x=>t>=x[1]); const n=[1,3,5].filter(k=>i>=k).length;
+  return `<div class="f" style="${LIGHT}">${words(s,t,{top:125,size:102,color:"#12352a",hl:[2]})}${phone(img(seq[i][0])+tap(t,T[0],230,560)+tap(t,T[1],230,606)+tap(t,T[2],230,606),{r:mix(-7,7,pr(t,s.start,s.end-s.start))})}
+   <div class="w" style="left:70px;right:auto;top:300px;opacity:${n?1:0}"><span class="hl" style="font-size:100px;border-radius:50%;width:170px;height:170px;line-height:170px;background:#0e7a52;color:#fff;transform:scale(${n?mix(1.35,1,out(pr(t,T[n-1]+.05,.3))):0})">+${n}</span></div></div>`},
+ cmp(t,s){const g=s.words[5][1], y=out(pr(t,s.start+.35,1.1))*330+ (x=>x*x*(3-2*x))(pr(t,s.words[9][1]+.25,1.3))*560, win=pr(t,g-.05,.4);
+  return `<div class="f" style="${LIGHT}">${t<s.words[3][1]-.1?words(s,t,{top:110,size:122,color:"#12352a",to:3}):t<s.words[7][1]-.1?words(s,t,{top:50,size:112,color:"#12352a",from:3,to:7,br:4,hl:[5,6]}):words(s,t,{top:110,size:130,color:"#12352a",from:7})}
+   ${phone(img("cmpT",-y*K),{r:mix(7,0,win),s:mix(1,1.13,out(win)),y:win*70})}</div>`},
+ deals(t,s){const m=s.words[5][1], y=(x=>x*x*(3-2*x))(pr(t,s.start+.3,m-s.start))*230;
+  return `<div class="f" style="${LIGHT}">${t<m-.1?words(s,t,{top:50,size:112,color:"#12352a",to:5,hl:[2],br:2}):words(s,t,{top:125,size:104,color:"#12352a",from:5,hl:[5]})}
+   ${phone(img("dealsT",-(790+y)*K),{r:mix(-9,5,pr(t,s.start,s.end-s.start))})}</div>`},
+ free(t,s){const p=pr(t,s.words[0][1]-.05,.35);
+  return `<div class="f" style="${LIME}"><div class="w" style="top:200px;font-size:470px;direction:ltr;transform:scale(${mix(2,1,out(p))});opacity:${cl(p*4)}"><span>₪0</span></div>${words(s,t,{top:740,size:190,color:"#12352a",to:1})}${words(s,t,{top:990,size:140,color:"#0e7a52",from:1})}</div>`},
+ end(t,s){const p=pr(t,s.start,.5), u=pr(t,s.words[2][1]-.05,.35), b=pr(t,s.words[4][1]-.05,.35), pulse=1+.025*Math.sin(t*2*Math.PI*116/60/2);
+  return `<div class="f" style="${DARK}"><img class="logo" src="icon.png" style="width:250px;margin-left:-125px;top:150px;transform:scale(${back(p)})">
+   ${words(s,t,{top:440,size:210,to:2})}
+   <div class="w" style="top:710px;font-size:118px;direction:ltr;opacity:${cl(u*3)};transform:scale(${mix(.6,1,back(u))*pulse})"><span class="hl" style="padding:.12em .35em .18em">zolbasal.com</span></div>
+   ${words(s,t,{top:940,size:108,from:4,br:4})}
+   <div class="small" style="bottom:70px;color:#bfe0d2;font-size:34px;opacity:${b}">חינם · בלי הרשמה · מחירים שהרשתות מפרסמות לפי חוק</div></div>`},
 };
-function steps(n,txt,t){const s=back(pr(t,.1,.45));return at(815,170,`${n?`<span style="display:inline-grid;place-items:center;width:92px;height:92px;border-radius:50%;background:#0e7a52;color:#fff;font-size:56px;margin-bottom:12px">${n}</span><br>`:`<span style="font-size:80px">🎁</span><br>`}${txt}`,{f:68,w:900,s})}
-
-function chunks(cap){ // כתוביות קצרות: עד שתי שורות בכל פעם
-  const out=[];let cur="";for(const part of cap.match(/[^,.!?]+[,.!?]*\s*/g)){if(cur&&(cur+part).trim().length>42){out.push(cur.trim());cur=part}else cur+=part}out.push(cur.trim());return out}
-let TL=null;
-window.init=async(tl)=>{TL=tl;await Promise.all(["400","700","800","900"].map(w=>document.fonts.load(w+" 40px Rubik","שלום ₪1")));const im=new Image();im.src="icon-512.png";await im.decode();return document.fonts.check("800 40px Rubik","ש")};
-window.seek=(T)=>{const S=TL.scenes,i=Math.max(0,S.findLastIndex(s=>T>=s.start)),s=S[i],t=T-s.start,d=s.end-s.start;
-  let h=R[s.scene](t,d);
-  const f=pr(t,0,.22);if(i&&f<1)h+=`<div class="a" style="inset:0;background:#fff;opacity:${(1-f)*.85}"></div>`;
-  document.querySelector("#s").innerHTML=h;
-  const C=chunks(s.cap),tot=C.join("").length;let x=.25,cap="";for(const c of C){const l=c.length/tot*s.voice;if(t>=x-.15)cap=c;x+=l}
-  if(s.scene==="end"&&t>s.voice+1)cap="";
-  document.querySelector("#cap").innerHTML=cap&&s.scene!=="end"?`<span>${cap}</span>`:"";
-};
-</script></html>
+async function init(tl){TL=tl;for(const s of tl.scenes)S[s.scene]=s;await Promise.all([...["400","500","700","900"].map(w=>document.fonts.load(w+" 40px Rubik","אבג₪12")),...SCREENS.map(n=>{const i=new Image();i.src="screens/"+n+".jpg";(window.keep||=[]).push(i);return i.decode()})]);return document.fonts.check("900 40px Rubik")}
+async function seek(t){const s=TL.scenes.findLast(x=>t>=x.start)||TL.scenes[0];document.getElementById("s").innerHTML=R[s.scene](t,s);await Promise.all([...document.images].map(i=>i.complete?0:i.decode().catch(()=>0)))}
+</script>
