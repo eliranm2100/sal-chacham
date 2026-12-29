@@ -43,14 +43,14 @@ const CHAINS = { "רמי לוי": ramiLevy, "אושר עד": osherAd };
 const clean = (s = "") => s.replace(/\(.*?\)/g, " ").replace(/רח'|רחוב|שד'|שד׳|שדרות|אזור התעשייה|א\.ת\.?|מתחם|קניון|פינת.*$/g, " ").replace(/[,"]/g, " ").replace(/\s+/g, " ").trim();
 async function lookup(q) {
   const u = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&countrycodes=il&accept-language=he&q=${encodeURIComponent(q)}`;
-  const r = await fetch(u, { headers: { "User-Agent": UA_GEO, Referer: "https://eliranm2100.github.io/sal-chacham/" } });
+  const r = await fetch(u, { headers: { "User-Agent": UA_GEO, Referer: "https://zolbasal.com/" } });
   await sleep(1100);
   if (!r.ok) { if (r.status === 429) await sleep(30000); return []; }
   return r.json();
 }
 
 const prev = (() => { try { return JSON.parse(readFileSync(OUT, "utf8")); } catch { return {}; } })();
-const cities = await (await web("https://eliranm2100.github.io/sal-chacham/data/cities.json")).json();
+const cities = await (await web("https://zolbasal.com/data/cities.json")).json();
 const center = (city) => { const c = cities.find((x) => x[0] === city) || cities.find((x) => x[0].includes(city) || city.includes(x[0])); return c ? [c[3], c[4]] : null; };
 const out = {};
 for (const [chain, fetchList] of Object.entries(CHAINS)) {

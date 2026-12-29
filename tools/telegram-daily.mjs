@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { categoryOf, CATEGORIES } from "../lib/names.mjs";
 
 const HERE = fileURLToPath(new URL("..", import.meta.url));
-const SITE = (process.env.SITE_URL || "https://eliranm2100.github.io/sal-chacham/").replace(/\/?$/, "/");
+const SITE = (process.env.SITE_URL || "https://zolbasal.com/").replace(/\/?$/, "/");
 const LAST = join(HERE, "data", "telegram-last.txt");
 const { TELEGRAM_BOT_TOKEN: TOKEN, TELEGRAM_CHAT_ID: CHAT, DRY } = process.env;
 

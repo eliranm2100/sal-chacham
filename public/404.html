@@ -8,12 +8,11 @@
 <script>
   // דף מוצר שכבר לא קיים (המוצר יצא מרשימת הנפוצים): עוברים למוצר באפליקציה. כל כתובת אחרת: לדף הבית
   (function () {
-    var p = location.pathname, i = p.indexOf("/prices/"), base = i >= 0 ? p.slice(0, i + 1) : p.replace(/[^/]*$/, "");
-    var m = p.match(/\/prices\/p\/(\d+)\.html$/);
-    location.replace(base + "index.html" + (m ? "#/p/" + m[1] : ""));
+    var m = location.pathname.match(/\/prices\/p\/(\d+)\.html$/);
+    location.replace("/" + (m ? "#/p/" + m[1] : ""));
   })();
 </script>
 <style>body{font-family:system-ui,sans-serif;text-align:center;padding:60px 16px;background:#fff;color:#16212b}@media (prefers-color-scheme:dark){body{background:#0b110e;color:#eaf3ee}}a{color:#0c9a68}</style>
 </head>
-<body><p>הדף לא נמצא. <a href="./">לדף הבית של זול בסל</a></p></body>
+<body><p>הדף לא נמצא. <a href="/">לדף הבית של זול בסל</a></p></body>
 </html>
