@@ -70,7 +70,7 @@ function ask(msg) {
 // כפתור "התקנה" כשהדפדפן מאפשר להתקין את האתר כאפליקציה
 let installEvt = null;
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; const b = document.getElementById("installBtn"); if (b) b.hidden = false; });
-addEventListener("appinstalled", () => { const b = document.getElementById("installBtn"); if (b) b.hidden = true; toast("✓ סל חכם הותקן"); });
+addEventListener("appinstalled", () => { const b = document.getElementById("installBtn"); if (b) b.hidden = true; toast("✓ זול בסל הותקן"); });
 document.addEventListener("click", (e) => { if (e.target.closest("#installBtn") && installEvt) { installEvt.prompt(); installEvt = null; e.target.closest("#installBtn").hidden = true; } });
 if (window.SAL_STATIC && "serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 async function storesById() {
@@ -737,7 +737,8 @@ function viewHome() {
       <span><b>המציאות ${inArea("של היום")}</b><small>המבצעים עם ההנחה הכי גדולה באזור שלכם, מתעדכן כל שעה</small></span>
       <span class="db-go">לכל המבצעים ←</span>
     </a>
-    <h2 class="section-title">קטגוריות</h2>
+    <div id="homeMore"></div>
+    <h2 class="section-title">מה קונים היום?</h2>
     <div class="cat-grid">${catTiles()}</div>
     <section class="how">
       <div class="how-card" style="--i:0"><div class="n">📍</div><h3>בוחרים אזור</h3><p>עיר או רחוב, ומקבלים את כל הסניפים באזור.</p></div>
@@ -746,10 +747,21 @@ function viewHome() {
       <div class="how-card" style="--i:3"><div class="n">🏆</div><h3>יודעים לאן ללכת</h3><p>דירוג של הסופרים לפי מחיר הסל כולו.</p></div>
     </section>`;
   setupSearch();
-  if (!state.loc && !load("locAsked", false)) setTimeout(openLoc, 600);
   showDropsBanner();
   $("#homeVoice")?.addEventListener("click", voiceAdd);
-  if (window.SAL_STATIC) fixedBasketCard($("#fixedCard"));
+  if (window.SAL_STATIC) { fixedBasketCard($("#fixedCard")); homeMore($("#homeMore")); }
+}
+
+// סלים מוכנים (לחיצה מוסיפה אותם לסל) ומחירים מהמדף: data/home.json, נבנה ב-lib/seo-pages.mjs
+let homeP = null;
+async function homeMore(el) {
+  let d;
+  try { d = await (homeP ||= fetch("data/home.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null))); } catch { homeP = null; }
+  if (!d || !el.isConnected) return;
+  el.innerHTML = `${d.baskets?.length ? `<h2 class="section-title">מתחילים מסל מוכן</h2>
+    <div class="ready">${d.baskets.map((b) => `<a href="#/basket?l=${b.l.map((bc) => `${encodeURIComponent(bc)}*1`).join(",")}"><span class="r-ic">${esc(b.icon)}</span><b>${esc(b.title)}</b><small>${b.n} מוצרים${b.from ? ` · מ-${ils(b.from)}` : ""}</small><span class="r-go">לסל ←</span></a>`).join("")}</div>` : ""}
+    ${d.shelf?.length ? `<h2 class="section-title">מחירים מהמדף <span class="count">· המחיר הכי נמוך בארץ</span></h2>
+    <div class="shelf-wrap"><div class="shelf">${d.shelf.map((p) => `<a href="#/p/${encodeURIComponent(p.bc)}">${img(p.img, "", p.name)}<b>${ils(p.low)}</b><span>${esc(p.name)}</span><small>${esc(p.c)}</small></a>`).join("")}</div></div>` : ""}`;
 }
 
 // ---------- results page: all the products for a search ----------
@@ -1042,6 +1054,7 @@ async function viewBasket() {
     app.innerHTML = `<a class="back" href="#/">→ חזרה</a><div class="empty fade-up"><div class="big">🧺</div><h2>הסל עדיין ריק</h2><p>הוסיפו מוצרים ונמצא לכם את הסופר הכי משתלם.</p><a class="btn" href="#/">לחיפוש מוצרים</a></div>`;
     return;
   }
+  if (!state.loc && !load("locAsked", false)) setTimeout(openLoc, 600); // פעם אחת, רק כשכבר יש מה להשוות
   app.innerHTML = `
     <a class="back" href="#/">→ חזרה לחיפוש</a>
     <div class="card fade-up" style="padding:24px;text-align:center">
@@ -1688,7 +1701,7 @@ function showAlertsPopup(list) {
   // התראה של המערכת (אם אושרה), גם כשהאתר ברקע
   if ("Notification" in window && Notification.permission === "granted") {
     const top = list[0], more = list.length > 1 ? ` ועוד ${list.length - 1}` : "";
-    navigator.serviceWorker?.ready.then((reg) => reg.showNotification("🔔 סל חכם: ירידת מחיר", {
+    navigator.serviceWorker?.ready.then((reg) => reg.showNotification("🔔 זול בסל: ירידת מחיר", {
       body: `${top.f.name}: ${ils(top.now)} במקום ${ils(top.was)}${more}`, icon: "icon-192.png", badge: "icon-192.png", tag: "price-drop", lang: "he", dir: "rtl",
     })).catch(() => {});
   }

@@ -150,6 +150,6 @@ http.createServer(async (req, res) => {
     res.end(JSON.stringify({ error: "שגיאה בשליפת הנתונים. נסו שוב בעוד רגע." }));
   }
 }).listen(PORT, process.env.HOST || "127.0.0.1", () => { // נגיש רק מהמחשב הזה
-  console.log(`🛒  סל חכם רץ על http://localhost:${PORT}  (עדכון מחירים כל ${UPDATE_EVERY_MIN} דקות)`);
+  console.log(`🛒  זול בסל רץ על http://localhost:${PORT}  (עדכון מחירים כל ${UPDATE_EVERY_MIN} דקות)`);
   scheduleUpdates();
 });

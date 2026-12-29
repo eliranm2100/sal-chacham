@@ -29,7 +29,7 @@ async function draw(d) {
   const font = (px, w = 500) => { g.font = `${w} ${px}px Rubik, Arial, sans-serif`; };
   const put = (t, y, px, w, color) => { font(px, w); g.fillStyle = color; while (g.measureText(t).width > 940 && px > 26) font(--px, w); g.fillText(t, W / 2, y); };
   g.direction = "rtl"; g.textAlign = "center"; g.textBaseline = "alphabetic";
-  const bg = g.createLinearGradient(0, 0, W, W); bg.addColorStop(0, "#0c9a68"); bg.addColorStop(1, "#14b87e");
+  const bg = g.createLinearGradient(0, 0, W, W); bg.addColorStop(0, "#123b2c"); bg.addColorStop(1, "#0e7a52");
   g.fillStyle = bg; g.fillRect(0, 0, W, W);
   g.fillStyle = "#fff"; g.beginPath(); g.roundRect(40, 40, W - 80, 910, 48); g.fill();
   if (pic) {
@@ -42,11 +42,11 @@ async function draw(d) {
   const lines = wrap(g, d.name, 900, 2);
   lines.forEach((l, i) => g.fillText(l, W / 2, 505 + i * 56));
   const y = 505 + (lines.length - 1) * 56;
-  put(nis(d.sale), y + 140, 130, 800, "#0c9a68");
+  put(nis(d.sale), y + 140, 130, 800, "#0e7a52");
   put(`במקום ${nis(d.reg)}${d.qty > 1 ? ` · ליחידה, בקניית ${d.qty}` : ""}`, y + 200, 38, 500, "#66756e");
   put(d.chain, y + 268, 50, 700, "#14231d");
   put([d.where, d.until ? `עד ${d.until}` : "", d.note].filter(Boolean).join(" · "), y + 318, 32, 500, "#66756e");
-  put("סל חכם · השוואת מחירים בסופר", 1023, 42, 700, "#fff");
+  put("זול בסל · השוואת מחירים בסופר", 1023, 42, 700, "#fff");
   return new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.9));
 }
 
