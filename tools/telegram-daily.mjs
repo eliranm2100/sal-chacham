@@ -6,6 +6,7 @@
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { categoryOf, CATEGORIES } from "../lib/names.mjs";
 
 const HERE = fileURLToPath(new URL("..", import.meta.url));
 const SITE = (process.env.SITE_URL || "https://eliranm2100.github.io/sal-chacham/").replace(/\/?$/, "/");
@@ -24,6 +25,8 @@ if (!DRY) {
 
 const read = (f) => JSON.parse(readFileSync(join(HERE, "dist", "data", f), "utf8"));
 const deals = read("deals.json"), st = read("stores.json");
+// המחיר הרגיל הזול ביותר בארץ לכל מוצר: "מבצע" שיקר ממנו הוא לא מבצע
+const lowest = new Map(read("products.json").p.map((p) => [p[0], p[5]]));
 const storeOf = new Map(st.stores.map((s) => [s[0], s]));
 const esc = (s) => String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
 const nis = (n) => `${(+n).toFixed(2)} ₪`;
@@ -35,6 +38,8 @@ const wordsOf = (name) => new Set(name.replace(/[^א-תa-zA-Z ]/g, " ").split(/\
 for (const d of deals.c["*"] || []) {
   const [bc, sid, price, sale, qty, club, until, cond, n = 1] = d;
   if (club || cond || n < MIN_STORES) continue;
+  if (CATEGORIES[categoryOf(deals.p[bc]?.[0])]?.[0] === "יין ואלכוהול") continue; // לא מפרסמים אלכוהול בערוץ
+  if (sale > (lowest.get(String(bc)) ?? price) * 0.9) continue;
   const p = deals.p[bc], s = storeOf.get(sid);
   if (!p || !s) continue;
   const chain = st.chains[s[1]], key = p[0].split(" ").slice(0, 2).join(" ");

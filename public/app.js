@@ -13,7 +13,7 @@ const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = se
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 let family = null; // הרשימה המשותפת (אם פעילה): כל שינוי בסל נשלח גם אליה
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} if (family && (k === "basket" || k === "shopDone")) family.touch(); };
-const EMOJI = [[/שוקולד|ופל|במבה|ביסלי|חטיף|עוגי|ממתק|סוכרי|מרשמלו|גומי|מסטיק|ביסקוויט/, "🍫"], [/חלב|שמנת|יוגורט|מעדן|גבינ|קוטג|חמאה/, "🥛"], [/לחם|פית|לחמני|חלה|באגט/, "🍞"], [/ביצ/, "🥚"], [/קפה|נס |אספרסו/, "☕"], [/תה /, "🍵"], [/שוקולד|ופל|במבה|ביסלי|חטיף|עוגי|ממתק|סוכרי/, "🍫"], [/שמן/, "🫒"], [/פסטה|ספגטי|אטריות/, "🍝"], [/אורז/, "🍚"], [/עוף|שניצל|בשר|נקניק|קבב|המבורגר/, "🍗"], [/דג|טונה|סלמון/, "🐟"], [/מיץ|משקה|קולה|מים|סודה|בירה|יין/, "🥤"], [/נייר|טואלט|מגבות/, "🧻"], [/סבון|שמפו|מרכך|ניקוי|אקונומיקה|כביסה|כלים/, "🧴"], [/תפוח|בננ|ירק|פרי|עגבני|מלפפון/, "🍎"], [/דגני|קורנפלקס|גרנולה/, "🥣"], [/גלידה|ארטיק/, "🍦"], [/רוטב|קטשופ|מיונז|חומוס|טחינה/, "🥫"]];
+const EMOJI = [[/לכלב|לחתול|חתולים|כלבים/, "🐾"], [/סבון|שמפו|מרכך|אקונומיקה|כביסה|דאודורנט|תחליב|סרום|קרם (?:פנים|ידיים|גוף|לחות|הגנה|לטיפוח|לעור)|טיפוח|לעור|מסכת|מסיכת|איפור|מייקאפ|שפתון|בושם|שיער|גילוח|נוזל כלים/, "🧴"], [/^בירה/, "🍺"], [/^יין /, "🍷"], [/ברוקולי|כרובית|אפונה|שעועית/, "🥦"], [/שוקולד|ופל|במבה|ביסלי|חטיף|עוגי|ממתק|סוכרי|מרשמלו|גומי|מסטיק|ביסקוויט/, "🍫"], [/חלב|שמנת|יוגורט|מעדן|גבינ|קוטג|חמאה/, "🥛"], [/לחם|פית|לחמני|חלה|באגט/, "🍞"], [/ביצ/, "🥚"], [/קפה|נס |אספרסו/, "☕"], [/תה /, "🍵"], [/שוקולד|ופל|במבה|ביסלי|חטיף|עוגי|ממתק|סוכרי/, "🍫"], [/שמן/, "🫒"], [/פסטה|ספגטי|אטריות/, "🍝"], [/אורז/, "🍚"], [/עוף|שניצל|בשר|נקניק|קבב|המבורגר/, "🍗"], [/דג|טונה|סלמון/, "🐟"], [/מיץ|משקה|קולה|מים|סודה|בירה|יין/, "🥤"], [/נייר|טואלט|מגבות/, "🧻"], [/סבון|שמפו|מרכך|ניקוי|אקונומיקה|כביסה|כלים/, "🧴"], [/תפוח|בננ|ירק|פרי|עגבני|מלפפון/, "🍎"], [/דגני|קורנפלקס|גרנולה/, "🥣"], [/גלידה|ארטיק/, "🍦"], [/רוטב|קטשופ|מיונז|חומוס|טחינה/, "🥫"]];
 const emojiFor = (name = "") => (EMOJI.find(([re]) => re.test(name)) || [, "🛍️"])[1];
 // תמונה אמיתית אם יש; אם אין או שנכשלה בטעינה, איור לפי קטגוריה
 const img = (src, cls = "s-img", name = "") => src
@@ -613,7 +613,7 @@ function renderDrawer() {
       </div>
     </div>`).join("");
   const n = state.basket.length;
-  foot.innerHTML = `<button class="btn block" id="compareBtn">🏆 איפה הכי זול לקנות את הסל? (${n} מוצרים)</button>
+  foot.innerHTML = `<button class="btn block" id="compareBtn">🏆 איפה הכי זול לקנות את הסל? (${itemsText(n)})</button>
     <div class="drawer-tools">
       <a class="ghost-btn" href="#/shop" id="goShop">🛒 מצב קנייה</a>
       <a class="ghost-btn" href="#/lists" id="goLists">📂 הרשימות שלי</a>
@@ -642,7 +642,7 @@ function setupDrawer() {
     if (e.target.closest("#goShop, #goLists, #goReceipt, #goFamily")) openDrawer(false);
     if (e.target.closest("#voiceBtn")) { openDrawer(false); voiceAdd(); }
     if (e.target.closest("#waBasket")) waShare(null);
-    if (e.target.closest("#shareBasket")) share("הסל שלי", `רשימת קניות (${state.basket.length} מוצרים) · איפה הכי זול`, basketLink());
+    if (e.target.closest("#shareBasket")) share("הסל שלי", `רשימת קניות (${itemsText(state.basket.length)}) · איפה הכי זול`, basketLink());
     if (e.target.closest("#compareBtn")) { openDrawer(false); location.hash = "#/basket"; }
     if (e.target.closest("#clearBtn")) { state.basket = []; save("basket", []); renderCartCount(); renderDrawer(); if (location.hash.startsWith("#/basket")) route(); }
   });
@@ -1083,7 +1083,7 @@ async function viewBasket() {
     <a class="back" href="#/">→ חזרה לחיפוש</a>
     <div class="card fade-up" style="padding:24px;text-align:center">
       <div style="font-size:44px" class="empty"><span class="big" style="font-size:44px">🛒</span></div>
-      <h2 style="margin:0">משווים ${state.basket.length} מוצרים בכל הסופרים ${inArea("בכל הארץ")}…</h2>
+      <h2 style="margin:0">משווים ${itemsText(state.basket.length)} בכל הסופרים ${inArea("בכל הארץ")}…</h2>
       <div class="progress"><i id="bProg"></i></div>
       <div class="muted" id="bProgTxt"></div>
     </div>`;
@@ -1277,7 +1277,7 @@ function renderBasketResults(animate) {
   app.innerHTML = `
     <a class="back" href="#/">→ חזרה לחיפוש</a>
     <h1 class="p-title fade-up" style="margin:4px 0 6px">איפה הכי משתלם לקנות את הסל</h1>
-    <div class="muted fade-up" style="--i:1">${n} מוצרים · ${esc(scopeLabel())} · <button class="badge green" id="editBasket">עריכת הסל</button></div>
+    <div class="muted fade-up" style="--i:1">${itemsText(n)} · ${esc(scopeLabel())} · <button class="badge green" id="editBasket">עריכת הסל</button></div>
     <div class="toggles">
       <button class="chip ${bOpts.complete ? "on" : ""}" data-opt="complete">✓ רק סניפים עם כל המוצרים</button>
       <button class="chip ${bOpts.perChain ? "on" : ""}" data-opt="perChain">סניף אחד לכל רשת</button>
@@ -1535,13 +1535,13 @@ function viewLists() {
   app.innerHTML = `
     <div class="res-head fade-up" style="margin-top:24px"><h1>📂 הרשימות שלי</h1><span class="count">${state.lists.length} רשימות</span></div>
     <div class="card" style="padding:16px;margin-bottom:16px">
-      <b>שמירת הסל הנוכחי (${n} מוצרים) כרשימה</b>
+      <b>שמירת הסל הנוכחי (${itemsText(n)}) כרשימה</b>
       <div class="save-list"><input id="listName" class="st-filter" placeholder="שם הרשימה, למשל: קנייה שבועית" maxlength="40"><button class="btn" id="listSave" ${n ? "" : "disabled"}>שמירה</button></div>
     </div>
     <div class="rows">${state.lists.length ? state.lists.map((l, i) => `
       <div class="row" style="--i:${i}">
         <div class="rank">📝</div>
-        <div class="r-main"><div class="r-chain">${esc(l.name)}</div><div class="r-store">${l.items.length} מוצרים · נשמרה ${new Date(l.saved).toLocaleDateString("he-IL")}</div></div>
+        <div class="r-main"><div class="r-chain">${esc(l.name)}</div><div class="r-store">${itemsText(l.items.length)} · נשמרה ${new Date(l.saved).toLocaleDateString("he-IL")}</div></div>
         <div class="list-actions"><button class="btn" data-load="${i}">לסל</button><button class="chip ${l.fixed ? "on" : ""}" data-fix="${i}" title="הסל הקבוע: נבדוק כל שבוע איפה הכי זול">📌 ${l.fixed ? "קבוע" : "לקבוע"}</button><button class="ghost-btn" data-del="${i}">מחיקה</button></div>
       </div>`).join("") : `<div class="card empty"><div class="big">📝</div><h3>עוד אין רשימות שמורות</h3><p>בנו סל, תנו לו שם ושמרו. בפעם הבאה הוא יחכה לכם כאן בלחיצה אחת.</p></div>`}</div>`;
   $("#listSave")?.addEventListener("click", () => {
@@ -2189,7 +2189,7 @@ async function drawHistory(el, id) {
 function viewFav() {
   const list = Object.values(state.fav);
   app.innerHTML = `
-    <div class="res-head fade-up" style="margin-top:24px"><h1>⭐ מוצרים במעקב מחיר</h1><span class="count">${list.length} מוצרים</span></div>
+    <div class="res-head fade-up" style="margin-top:24px"><h1>⭐ מוצרים במעקב מחיר</h1><span class="count">${itemsText(list.length)}</span></div>
     ${list.length ? `<p class="muted" style="margin:0 0 14px">המחירים בכרטיסים הם טווח המחירים בכל הארץ. לחצו על מוצר למחירים באזור שלכם.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px"><button class="btn" id="favAll">🧺 הוספת כולם לסל</button></div>
     <div class="pgrid" id="favGrid">${list.map((p, i) => productCard(p, i).replace("<div class=\"pc-top\">", state.drops[p.id] ? `<div class="pc-top"><span class="drop-badge">${state.drops[p.id].type === "sale" ? "🔥 במבצע" : "⬇ ירד"}: ${ils(state.drops[p.id].now)}</span>` : "<div class=\"pc-top\">")).join("")}</div>`
