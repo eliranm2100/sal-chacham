@@ -1,16 +1,20 @@
-# עדכון מחירים כל שעה ופרסום האתר ב-GitHub Pages
+# עדכון מחירים ופרסום האתר ב-GitHub Pages, בערך כל חצי שעה:
+# כל ריצה מפעילה בסופה את הבאה (שרשרת), והתזמון כל חצי שעה הוא גיבוי למקרה שהשרשרת נעצרה
+# (התזמון של GitHub לבדו לא אמין: לפעמים הוא מדלג על ריצות במשך שעות).
+# המחירים מתפרסמים מיד אחרי השאיבה; חיפוש התמונות רץ אחר כך בנפרד, כדי לא לעכב אותם.
 # (שינויי קוד מתפרסמים בנפרד ומהר יותר דרך deploy.yml, בלי לחכות לשאיבת המחירים)
 name: עדכון מחירים
 
 on:
   schedule:
-    - cron: "17 * * * *"
+    - cron: "17,47 * * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
   pages: write
   id-token: write
+  actions: write
 
 concurrency:
   group: update-prices
@@ -39,6 +43,7 @@ jobs:
         run: node --no-warnings ingest.mjs
         env:
           ISRAEL: skip
+          NO_IMAGES: 1
 
       # רשתות שחוסמות גישה מחו"ל נשאבות במחשב הביתי ומועלות כקובץ לשחרור local-data
       - name: מיזוג הרשתות מהמחשב הביתי
@@ -80,3 +85,47 @@ jobs:
       - uses: actions/configure-pages@v5
       - id: deploy
         uses: actions/deploy-pages@v4
+
+  # תמונות למוצרים חדשים: אחרי שהמחירים כבר בבנייה, במקביל לפרסום, עם הגבלת זמן.
+  # מה שנמצא נשמר במסד הנתונים ונכנס לאתר בעדכון הבא.
+  images:
+    needs: update
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: שחזור מסד הנתונים מהעדכון הזה
+        uses: actions/cache/restore@v4
+        with:
+          path: data
+          key: sal-db-${{ github.run_id }}
+          restore-keys: sal-db-
+      - name: חיפוש תמונות
+        run: node --no-warnings ingest.mjs
+        env:
+          IMAGES_ONLY: 1
+          IMAGES_MINUTES: 12
+      - name: שמירת מסד הנתונים
+        uses: actions/cache/save@v4
+        with:
+          path: data
+          key: sal-db-${{ github.run_id }}-img
+
+  # השרשרת: העדכון הבא מתחיל מיד כשזה מסתיים (רק אם המחירים עודכנו ופורסמו בהצלחה)
+  next:
+    needs: [deploy, images]
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      # כל עותק של מסד הנתונים שוקל כ-350MB: שומרים רק את 4 האחרונים
+      - name: ניקוי עותקים ישנים של מסד הנתונים
+        run: gh cache list -R ${{ github.repository }} -k sal-db- -L 100 --json id,createdAt -q 'sort_by(.createdAt) | reverse | .[4:] | .[].id' | xargs -r -n1 gh cache delete -R ${{ github.repository }} || true
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: הפעלת העדכון הבא
+        run: gh workflow run update.yml -R ${{ github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
