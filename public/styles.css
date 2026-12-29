@@ -437,6 +437,8 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 16px 80px; min-height: 70vh
 .ccard.win { border: 2px solid var(--brand); background: linear-gradient(160deg, var(--surface), var(--brand-soft)); }
 .ccard.sel { outline: 3px solid var(--brand-2); outline-offset: 2px; }
 .cc-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.cc-head > .ctag { min-width: 0; flex-shrink: 1; }
+.cc-head > .ctag > span { white-space: nowrap; }
 .crown { font-size: 12px; font-weight: 700; color: var(--brand); white-space: nowrap; }
 .cc-diff { font-size: 12px; font-weight: 600; color: var(--accent); white-space: nowrap; }
 .cc-price { font-size: 24px; font-weight: 800; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }

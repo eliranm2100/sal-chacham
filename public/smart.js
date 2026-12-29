@@ -81,7 +81,7 @@ export function buildIndex(items, textOf, aliasOf = null) {
     for (const w of words) df.set(w, (df.get(w) || 0) + 1);
     // שתי המילים הראשונות בשם הן בדרך כלל סוג המוצר ("חלב 3%" מול "שוקולד חלב")
     const head = new Map();
-    for (const s of stems(toks[1] || "")) head.set(s, 0.5);
+    for (const s of stems(toks[1] || "")) head.set(s, 0.2);
     for (const s of stems(toks[0] || "")) head.set(s, 1);
     return { item, words, head, len: toks.filter((w) => !/^\d/.test(w)).length };
   });
@@ -141,7 +141,7 @@ export function search(index, query, popularity = () => 0, limit = 200) {
     const need = known.length <= 2 ? known.length : Math.ceil(known.length * 0.4);
     if ((hits >= need && rel >= (known.length <= 2 ? 0.6 : 0.35)) || (bonus && hits >= Math.min(1, known.length))) {
       // עדיפות לשם שמתחיל במילים שחיפשו, לשם קצר וממוקד, ולמוצר נפוץ
-      const fit = (known.length <= 3 ? 0.15 * (headHits / known.length) : 0) + 0.1 * Math.min(1, hits / Math.max(1, d.len));
+      const fit = (known.length <= 3 ? (known.length <= 2 ? 0.3 : 0.15) * (headHits / known.length) : 0) + 0.1 * Math.min(1, hits / Math.max(1, d.len));
       // במשפט ארוך: מילים נדירות (בדרך כלל מותג, למשל "סימילאק") צריכות להופיע, אחרת המוצר יורד
       let miss = 1;
       for (const t of rare) if (!t.alts.some((a) => d.words.has(a) || d.words.has("^" + a))) miss *= 0.8;

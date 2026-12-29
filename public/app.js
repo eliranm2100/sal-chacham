@@ -112,7 +112,7 @@ const staticApi = {
         if (km == null && s[6] != null && center?.x != null) km = Math.hypot(s[6] - center.x, s[7] - center.y);
       }
       stores.push({
-        key: String(sid), chain: st.chains[s[1]], store: s[2], address: [s[3], s[4]].filter(Boolean).join(", "), city: s[4], km, exact: s[6] != null, x: s[6], y: s[7],
+        key: String(sid), chain: st.chains[s[1]], store: s[2], address: [String(s[3] || "").replace(/\s+0$/, ""), s[4]].filter(Boolean).join(", "), city: s[4], km, exact: s[6] != null, x: s[6], y: s[7],
         price, online: !!s[5], sale: saleOf(si), wholesale: /סיטונא/.test(s[2]),
       });
     }
@@ -155,7 +155,7 @@ const staticApi = {
   },
 };
 // שורה מהאינדקס (ראו search-worker.js) → אובייקט מוצר
-const fromRow = (p) => ({ v: 2, id: p[0], barcode: p[0], name: p[1], alias: p[7] || "", manufacturer: p[2], stores: p[3], chains: p[4], priceMin: p[5], priceMax: p[6], image: p[8],
+const fromRow = (p) => ({ v: 2, id: p[0], barcode: p[0], name: p[1], alias: p[7] || "", manufacturer: /^[\s\-.,_*?]*$|^(לא ידוע|כללי|unknown)$/i.test(p[2] || "") ? "" : p[2], stores: p[3], chains: p[4], priceMin: p[5], priceMax: p[6], image: p[8],
   cheapChain: p[9] || "", chainList: p[10] || [], size: p[11] || "", per: p[12] || 0, unit: p[13] || 0, cat: p[14] ?? -1, saleMin: p[15] || 0 });
 // שמות הקטגוריות (אותו סדר כמו CATEGORIES ב-lib/names.mjs)
 const CATS = [["תינוקות", "👶"], ["חיות מחמד", "🐶"], ["ניקיון ונייר", "🧻"], ["טיפוח ופארם", "🧴"], ["יין ואלכוהול", "🍷"], ["פירות וירקות", "🍎"], ["משקאות", "🥤"],
@@ -230,7 +230,11 @@ function countUp(el, to, ms = 900) {
 }
 
 function transition(fn) {
-  if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.startViewTransition(fn);
+  if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    // מעבר שנקטע כי עברו למסך אחר באמצע אינו שגיאה
+    const t = document.startViewTransition(fn);
+    for (const p of [t.ready, t.finished, t.updateCallbackDone]) p?.catch(() => {});
+  }
   else fn();
 }
 
@@ -1175,6 +1179,8 @@ function bestPair() {
   return best;
 }
 
+// מרחק לסניף: מדויק כשהמיקום שלו ידוע, אחרת לפי מרכז העיר שלו (ולא "0.0 ק"מ" מטעה)
+const kmTxt = (s) => s.km == null ? "" : s.exact ? ` · ${s.km.toFixed(1)} ק"מ` : s.km < 0.5 ? " · בעיר" : ` · כ-${s.km.toFixed(0)} ק"מ`;
 function renderBasketResults(animate) {
   if (!basketData) return viewBasket();
   if (state.basket.some((b) => !basketData[b.id])) return viewBasket();
@@ -1201,7 +1207,7 @@ function renderBasketResults(animate) {
           <div class="rank">${k < 3 ? medals[k] : k + 1}</div>
           <div>
             <div class="r-chain">${esc(s.chain)} ${s.online ? `<span class="badge gray">אונליין</span>` : ""} ${s.missing ? `<span class="badge">❌ חסר ${s.missing}</span>` : `<span class="badge green">${s.subs ? "יש הכל" : "הכל במלאי"}</span>`}${s.subs ? ` <span class="badge gray">🔁 הוחלפו ${s.subs}</span>` : ""}</div>
-            <div class="r-store">${esc(s.store)}${s.km != null ? ` · ${s.km.toFixed(1)} ק"מ` : ""} · ${esc(s.address)} ${s.uniform ? `<span class="badge gray" title="הרשת לא מפרסמת מחיר לכל סניף בנפרד; זה המחיר הנפוץ בסניפי הרשת">מחיר הרשת</span>` : ""}</div>
+            <div class="r-store">${esc(s.store)}${kmTxt(s)} · ${esc(s.address)} ${s.uniform ? `<span class="badge gray" title="הרשת לא מפרסמת מחיר לכל סניף בנפרד; זה המחיר הנפוץ בסניפי הרשת">מחיר הרשת</span>` : ""}</div>
             ${navLinks(s)}
           </div>
           <div class="r-price"><div class="now">${ils(s.est)}</div>${s.missing ? `<div class="r-store">${ils(s.total)} על ${n - s.missing} מוצרים</div>` : ""}${i > 0 && s.est - best.est > 0.05 ? `<div class="r-store">+${ils(s.est - best.est)}</div>` : ""}</div>
@@ -1230,7 +1236,7 @@ function renderBasketResults(animate) {
         </div>`).join("")}
     </div>
     ${worst && worst.est - best.est > 0.5 ? `
-      <div class="save-banner" style="${anim}"><div class="big">💸</div><div>בסופר הכי משתלם תחסכו <b>${ils(worst.est - best.est)}</b> לעומת היקר ביותר (${esc(worst.chain)}).
+      <div class="save-banner" style="${anim}"><div class="big">💸</div><div>בסופר הכי משתלם תחסכו <b>${ils(worst.est - best.est)}</b> לעומת הסניף היקר ביותר באזור (${esc(worst.chain)} ${esc(worst.store)}).
       ${splitOk && split < best.est - 0.5 ? `<br><span class="muted">ואם תפצלו בין כמה סופרים, הסל יעלה ${ils(split)}.</span>` : ""}</div></div>` : ""}
     ${(() => {
       // השוואה הוגנת: בכל סניף משווים רק את המוצרים שיש בו, מול מה ששילמתם בקבלה על אותם מוצרים
@@ -1268,7 +1274,7 @@ function renderBasketResults(animate) {
       return `<div class="pair-card fade-up" style="${anim}">
         <div class="pair-head">💡 <b>טיפ: קנייה בשני סניפים</b> <span>חוסכים עוד <b>${ils(best.total - pr.total)}</b> לעומת הסניף הזול ביותר</span></div>
         <div class="pair-grid">${[[pr.A, pr.pA, pr.pB], [pr.B, pr.pB, pr.pA]].map(([s, mine, other]) => `
-          <div class="pair-store">${chainTag(s.chain, "sm")}<div class="r-store">${esc(s.store)}${s.km != null ? ` · ${s.km.toFixed(1)} ק"מ` : ""}</div>${navLinks(s)}
+          <div class="pair-store">${chainTag(s.chain, "sm")}<div class="r-store">${esc(s.store)}${kmTxt(s)}</div>${navLinks(s)}
             <ul>${state.basket.filter((b) => mine.get(b.id) != null && (other.get(b.id) == null || mine.get(b.id) < other.get(b.id) || (mine === pr.pA && mine.get(b.id) === other.get(b.id)))).map((b) => `<li><span>${esc(b.name)}${showQty(b) ? ` ${qtyTxt(b)}` : ""}</span><b>${ils(mine.get(b.id))}</b></li>`).join("")}</ul>
           </div>`).join("")}</div>
         <div class="pair-total">סה"כ בשני הסניפים: <b>${ils(pr.total)}</b></div>
@@ -2110,7 +2116,9 @@ async function importSharedBasket(param) {
     let p = state.meta[id];
     if (!p?.name && window.SAL_STATIC) p = await ask({ op: "lookup", barcode: id }).then((r) => r && fromRow(r)).catch(() => null);
     if (!p) continue;
-    state.basket.push({ id, name: p.name, image: p.image, manufacturer: p.manufacturer, qty: Math.max(1, Math.min(99, +q || 1)) });
+    // מוצר שקיל ("0.676k"): הכמות היא המשקל בק"ג
+    const kg = /k$/.test(q || ""), n = parseFloat(q) || 1;
+    state.basket.push({ id, name: p.name, image: p.image, manufacturer: p.manufacturer, qty: kg ? Math.max(0.1, Math.min(30, +n.toFixed(3))) : Math.max(1, Math.min(99, Math.round(n))), ...(kg ? { kg: 1 } : {}) });
     remember(p);
     added++;
   }
@@ -2118,7 +2126,7 @@ async function importSharedBasket(param) {
   renderCartCount(); renderDrawer(); renderNav();
   if (added) toast(`🧺 נוספו ${added} מוצרים מהסל ששותף`);
 }
-const basketLink = () => `${location.origin}${location.pathname}#/basket?l=${state.basket.map((b) => `${b.id}*${b.qty}`).join(",")}`;
+const basketLink = () => `${location.origin}${location.pathname}#/basket?l=${state.basket.map((b) => `${b.id}*${b.qty}${b.kg ? "k" : ""}`).join(",")}`;
 
 function route() {
   const h = location.hash || "#/";
