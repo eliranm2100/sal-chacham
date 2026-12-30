@@ -6,7 +6,7 @@
 // בקובצי ה-CSV תא ריק פירושו "כמו בשורה שמעל", ו-'' פירושו ערך ריק.
 // UPLOAD=1: מעלה את הקובץ לשחרור local-data, אלא אם יש שם כבר נתונים חדשים יותר (מהמחשב הביתי)
 import { DatabaseSync } from "node:sqlite";
-import { rmSync, readFileSync, writeFileSync } from "node:fs";
+import { rmSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
@@ -123,6 +123,7 @@ async function collect(fullName, incName, parse, key) {
 
 if (import.meta.main) await main();
 async function main() {
+mkdirSync(DATA, { recursive: true });
 await loadCities();
 const t0 = Date.now();
 const prices = await collect("price_full_file_super_pharm.csv", "price_file_super_pharm.csv", (r) => { const x = priceRow(r); return x ? [x] : []; }, (x) => x[0]);
