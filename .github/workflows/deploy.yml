@@ -44,6 +44,11 @@ jobs:
       - name: בניית האתר
         run: node --no-warnings build-static.mjs
 
+      # דף השיתוף לערוץ הוואטסאפ (בלי סודות הטלגרם לא נשלח כלום)
+      - name: דף שיתוף מבצעי היום
+        continue-on-error: true
+        run: node --no-warnings tools/telegram-daily.mjs
+
       # האירוח ב-Cloudflare: פועל רק אחרי שהוגדר הסוד CLOUDFLARE_API_TOKEN. תקלה כאן לא עוצרת את הפרסום הרגיל
       - name: פרסום ב-Cloudflare
         continue-on-error: true

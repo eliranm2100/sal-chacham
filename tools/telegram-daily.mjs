@@ -3,7 +3,7 @@
 // צריך שני סודות ב-GitHub: TELEGRAM_BOT_TOKEN ו-TELEGRAM_CHAT_ID (למשל ‎@salchacham). בלעדיהם לא נשלח כלום.
 // התאריך של ההודעה האחרונה נשמר ב-data/telegram-last.txt (מועלה לשחרור site-state), כדי לא לשלוח פעמיים.
 // הרצה לבדיקה בלי שליחה: DRY=1 node tools/telegram-daily.mjs
-import { readFileSync, writeFileSync, existsSync, mkdtempSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, mkdtempSync, mkdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,11 +19,9 @@ const now = new Date();
 const today = now.toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" });
 const hour = +now.toLocaleString("en-US", { timeZone: "Asia/Jerusalem", hour: "numeric", hour12: false });
 const last = existsSync(LAST) ? readFileSync(LAST, "utf8").trim() : "";
-if (!DRY) {
-  if (!TOKEN || !CHAT) { console.log("אין הגדרות טלגרם: מדלגים"); process.exit(0); }
-  if (hour < 8 || hour >= 22) { console.log(`עכשיו ${hour}:00 בישראל: שולחים רק בין 8:00 ל-22:00`); process.exit(0); }
-  if (last === today) { console.log("ההודעה של היום כבר נשלחה"); process.exit(0); }
-}
+// דף השיתוף לוואטסאפ (dist/share) נבנה בכל ריצה. לטלגרם שולחים רק פעם ביום
+const skip = DRY ? "" : !TOKEN || !CHAT ? "אין הגדרות טלגרם" : hour < 8 || hour >= 22 ? `עכשיו ${hour}:00 בישראל: שולחים רק בין 8:00 ל-22:00`
+  : last === today ? "ההודעה של היום כבר נשלחה" : "";
 
 const read = (f) => JSON.parse(readFileSync(join(HERE, "dist", "data", f), "utf8"));
 const deals = read("deals.json"), st = read("stores.json");
@@ -38,7 +36,7 @@ const nis = (n) => `${(+n).toFixed(2)} ₪`;
 
 // מבצעים פתוחים לכולם (בלי מועדון ובלי תנאי) שתקפים בהרבה סניפים, מגוונים: עד 2 לכל רשת ולא אותו מוצר בכמה טעמים
 const MIN_STORES = 20;
-const picked = [], cards = [], perChain = new Map(), seen = new Set(), shown = [];
+const picked = [], cards = [], wa = [], perChain = new Map(), seen = new Set(), shown = [];
 const wordsOf = (name) => new Set(name.replace(/[^א-תa-zA-Z ]/g, " ").split(/\s+/).filter((w) => w.length > 2 && !/^(גרם|ליטר|יחידות|מארז)$/.test(w)));
 for (const d of deals.c["*"] || []) {
   const [bc, sid, price, sale, qty, club, until, cond, n = 1] = d;
@@ -56,6 +54,8 @@ for (const d of deals.c["*"] || []) {
   seen.add(key); perChain.set(chain, (perChain.get(chain) || 0) + 1);
   const url = existsSync(join(HERE, "dist", "prices", "p", `${bc}.html`)) ? `${SITE}prices/p/${bc}.html` : `${SITE}#/p/${bc}`;
   picked.push(`• <a href="${url}">${esc(p[0])}</a>\n   <b>${nis(sale)}</b> במקום ${nis(price)} (−${Math.round((1 - sale / price) * 100)}%)${qty > 1 ? ` בקניית ${qty}` : ""} · ${esc(chain)}, ב-${n} סניפים${until ? ` · עד ${until}` : ""}`);
+  wa.push(`• ${p[0]}
+   *${nis(sale)}* במקום ${nis(price)} (−${Math.round((1 - sale / price) * 100)}%)${qty > 1 ? ` בקניית ${qty}` : ""} · ${chain}${until ? ` · עד ${until}` : ""}`);
   cards.push({ name: p[0], img: imgUrl(bc, lowestImg.get(String(bc))), sale, price, qty, chain, n });
   if (picked.length >= 10) break;
 }
@@ -119,6 +119,33 @@ footer b{color:#def78a;font-size:38px;font-weight:800;direction:ltr}
 }
 
 const png = card();
+
+// דף שיתוף לערוץ הוואטסאפ: נפתח בטלפון, וכפתור אחד משתף את התמונה עם הטקסט (וואטסאפ לא מאפשרת שליחה אוטומטית לערוצים)
+const waText = `🔥 *המבצעים הכי חזקים היום* · ${dd}/${m}
+
+${wa.join("\n\n")}
+
+📍 כל המבצעים ולפי עיר: ${SITE}prices/deals.html
+🧺 איפה הסל שלכם הכי זול: ${SITE}`;
+if (existsSync(join(HERE, "dist"))) {
+  const out = join(HERE, "dist", "share");
+  mkdirSync(out, { recursive: true });
+  if (png) writeFileSync(join(out, "deals.png"), png);
+  writeFileSync(join(out, "index.html"), `<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>שיתוף מבצעי היום</title><style>body{margin:0;padding:16px;font-family:system-ui,sans-serif;background:#fbfaf5;color:#123228;max-width:560px;margin-inline:auto}img{width:100%;border-radius:14px}button{display:block;width:100%;margin:10px 0;padding:14px;font-size:18px;font-weight:700;border:0;border-radius:12px;background:#0e7a52;color:#fff}button.alt{background:#123b2c}pre{white-space:pre-wrap;font:15px/1.5 system-ui;background:#fff;border:1px solid #e7e3d8;border-radius:12px;padding:12px}#ok{text-align:center;color:#0e7a52;min-height:1.4em}</style>
+<h1 style="font-size:22px">מבצעי היום לוואטסאפ · ${dd}/${m}</h1>
+${png ? `<img src="deals.png?v=${today}" alt="">` : ""}
+<button id="share">📤 שיתוף התמונה עם הטקסט</button>
+<button class="alt" id="copy">📋 העתקת הטקסט בלבד</button>
+<p id="ok"></p><pre id="t"></pre>
+<script>const T=${JSON.stringify(waText).replace(/</g, "\u003c")};t.textContent=T;
+const ok=(m)=>{document.getElementById("ok").textContent=m};
+copy.onclick=()=>navigator.clipboard.writeText(T).then(()=>ok("הטקסט הועתק ✓"),()=>ok("לא הצליח להעתיק"));
+share.onclick=async()=>{try{const b=await (await fetch("deals.png?v=${today}")).blob();const f=new File([b],"deals.png",{type:"image/png"});
+if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.clipboard.writeText(T).catch(()=>{});await navigator.share({files:[f],text:T});}else{await navigator.share({text:T});}}catch(e){if(e.name!=="AbortError")ok("השיתוף לא נתמך כאן: העתיקו את הטקסט ושמרו את התמונה")}};</script></html>`);
+  console.log("דף השיתוף לוואטסאפ נבנה: share/");
+}
+if (skip) { console.log(skip); process.exit(0); }
 if (DRY) { console.log(text); if (png) { writeFileSync(join(HERE, "data", "telegram-card.png"), png); console.log("התמונה נשמרה ב-data/telegram-card.png"); } process.exit(0); }
 
 const api = (method, body) => fetch(`https://api.telegram.org/bot${TOKEN}/${method}`, { method: "POST", body }).then((r) => r.json().catch(() => ({ description: r.status })));
