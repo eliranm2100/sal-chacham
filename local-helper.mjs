@@ -1,6 +1,7 @@
 // רץ במחשב הביתי כל שעה (משימה מתוזמנת של Windows):
 // שואב את הרשתות שחוסמות גישה מחו"ל, אורז אותן ומעלה לגיטהאב, שם העדכון השעתי ממזג אותן לאתר.
 import { execFileSync } from "node:child_process";
+import os from "node:os";
 import { runIngest } from "./lib/ingest.mjs";
 import { exportLocal } from "./lib/local-chains.mjs";
 import { checkChainImages } from "./lib/chain-images.mjs";
@@ -10,6 +11,11 @@ import { fileURLToPath } from "node:url";
 
 const REPO = "eliranm2100/sal-chacham";
 const TAG = "local-data";
+
+// לא מפריעים לעבודה במחשב: עדיפות נמוכה, ואם אין מספיק זיכרון פנוי מדלגים על הריצה הזו
+try { os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL); } catch {}
+const freeGb = os.freemem() / 2 ** 30;
+if (freeGb < 3) { console.log(`דילוג: רק ${freeGb.toFixed(1)}GB זיכרון פנוי (${new Date().toLocaleString("he-IL")})`); process.exit(0); }
 
 process.env.ISRAEL = "only";
 await runIngest({});
