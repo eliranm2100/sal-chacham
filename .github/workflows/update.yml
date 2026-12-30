@@ -55,28 +55,28 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-      # התראה כשהמחשב הביתי הפסיק לעדכן (מחשב כבוי, ניתוק מהרשת): issue ב-GitHub, שמגיע גם במייל.
+      # התראה כשהמכונה בישראל הפסיקה לעדכן: issue ב-GitHub, שמגיע גם במייל.
       # נפתח פעם אחת, ונסגר לבד כשהנתונים מתעדכנים שוב
-      - name: בדיקה שהמחשב הביתי מעדכן
+      - name: בדיקה שהמכונה בישראל מעדכנת
         continue-on-error: true
         run: |
           r=$(node --no-warnings tools/home-check.mjs)
           echo "$r"
-          title="⚠️ המחשב הביתי לא מעדכן מחירים"
-          open=$(gh issue list -R "$REPO" --state open --search "in:title המחשב הביתי לא מעדכן" --json number -q '.[0].number')
+          title="⚠️ המכונה בישראל לא מעדכנת מחירים"
+          open=$(gh issue list -R "$REPO" --state open --search "in:title לא מעדכן" --json number -q '.[0].number')
           case "$r" in
             stale*)
               set -- $r; hours=$2; shift 2
               if [ -z "$open" ]; then
-                gh issue create -R "$REPO" --title "$title" --body "@${{ github.repository_owner }} הרשתות שנשאבות מהמחשב הביתי לא עודכנו כבר ${hours} שעות: $*.
+                gh issue create -R "$REPO" --title "$title" --body "@${{ github.repository_owner }} הרשתות שנשאבות בישראל לא עודכנו כבר ${hours} שעות: $*.
 
-          ככל הנראה המחשב כבוי, במצב שינה, מנותק מהאינטרנט או שהמשתמש לא מחובר (המשימה SalChacham-LocalHelper רצה רק כשמחוברים).
+          כדאי לבדוק שהמכונה zolbasal-updater ב-Oracle (ירושלים) פועלת, ושה-runner בשם oracle-jerusalem מחובר בהגדרות המאגר (Settings ← Actions ← Runners).
           עד שזה יסתדר, האתר מציג את המחירים האחרונים שנשאבו מהרשתות האלה, ובדף מצב הרשתות מופיעה אזהרה.
 
           ההתראה הזו תיסגר לבד כשהנתונים יתעדכנו שוב."
               fi ;;
             ok*)
-              if [ -n "$open" ]; then gh issue close "$open" -R "$REPO" --comment "✓ המחשב הביתי חזר לעדכן (העדכון האחרון לפני ${r#ok } שעות)."; fi ;;
+              if [ -n "$open" ]; then gh issue close "$open" -R "$REPO" --comment "✓ העדכון מישראל חזר לעבוד (העדכון האחרון לפני ${r#ok } שעות)."; fi ;;
           esac
         env:
           GH_TOKEN: ${{ github.token }}
