@@ -850,6 +850,7 @@ async function viewProduct(id) {
           <button class="btn" id="pAdd">＋ הוספה לסל</button>
           <button class="chip fav-btn ${isFav(id) ? "on" : ""}" id="pFav" aria-pressed="${isFav(id)}">${isFav(id) ? "★ במעקב מחיר" : "☆ מעקב מחיר"}</button>
           <button class="chip" id="pShare">🔗 שיתוף</button>
+          ${m.stores >= 100 ? `<a class="chip" href="https://t.me/SalChachamBot?start=${encodeURIComponent(id)}" target="_blank" rel="noopener">🔔 התראה בטלגרם</a>` : ""}
         </div>
       </div>
     </div>
