@@ -62,9 +62,30 @@ function ask(msg) {
 // התקנה כאפליקציה + טעינה מהירה בביקור חוזר
 // כפתור "התקנה" כשהדפדפן מאפשר להתקין את האתר כאפליקציה
 let installEvt = null;
-addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; const b = document.getElementById("installBtn"); if (b) b.hidden = false; });
-addEventListener("appinstalled", () => { const b = document.getElementById("installBtn"); if (b) b.hidden = true; toast("✓ זול בסל הותקן"); });
-document.addEventListener("click", (e) => { if (e.target.closest("#installBtn") && installEvt) { installEvt.prompt(); installEvt = null; e.target.closest("#installBtn").hidden = true; } });
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; });
+addEventListener("appinstalled", () => { installEvt = null; const b = document.getElementById("menuInstall"); if (b) b.hidden = true; toast("✓ זול בסל הותקן"); });
+// התקנה: באנדרואיד (כרום) חלון ההתקנה של הדפדפן. באייפון אין דרך להתקין בלחיצה, ולכן מוצגות הוראות קצרות לפי המכשיר
+document.addEventListener("click", async (e) => {
+  if (!e.target.closest("#menuInstall")) return;
+  if (installEvt) { try { await installEvt.prompt(); installEvt = null; return; } catch {} }
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const inApp = /FBAN|FBAV|Instagram|Line\/|TikTok/.test(ua), samsung = /SamsungBrowser/.test(ua), android = /Android/.test(ua);
+  const steps = inApp ? ["פותחים את האתר בדפדפן: לוחצים על ⋮ או על ••• למעלה ← \"פתיחה בדפדפן\"", "ממשיכים לפי ההוראות שיופיעו שם"]
+    : ios ? ["לוחצים על כפתור השיתוף <b>⬆️</b> (ריבוע עם חץ למעלה)" + (/CriOS|FxiOS/.test(ua) ? " בשורת הכתובת" : " בתחתית המסך"), "גוללים ובוחרים <b>\"הוספה למסך הבית\"</b>", "לוחצים <b>\"הוספה\"</b>, והאייקון של זול בסל יופיע במסך הבית"]
+    : samsung ? ["לוחצים על <b>☰</b> בתחתית המסך", "בוחרים <b>\"הוסף דף אל\"</b> ← <b>\"מסך הבית\"</b>"]
+    : android ? ["לוחצים על <b>⋮</b> למעלה בצד", "בוחרים <b>\"התקנת האפליקציה\"</b> או <b>\"הוספה למסך הבית\"</b>", "מאשרים, והאייקון יופיע במסך הבית"]
+    : ["במחשב: לוחצים על סמל ההתקנה בצד שורת הכתובת (בכרום או באדג')", "או פותחים את zolbasal.com בטלפון ולוחצים שוב על \"הורדת האפליקציה\" בתפריט"];
+  const dlg = document.createElement("dialog");
+  dlg.className = "modal";
+  dlg.innerHTML = `<div class="modal-inner"><div class="modal-emoji">📲</div><h2>הורדת זול בסל לטלפון</h2>
+    <p class="muted">בלי חנות אפליקציות ובלי הרשמה. האפליקציה נפתחת ממסך הבית כמו כל אפליקציה, ותופסת כמעט אפס מקום.</p>
+    <ol class="install-steps">${steps.map((x) => `<li>${x}</li>`).join("")}</ol>
+    <button type="button" class="btn block" id="installOk">הבנתי</button></div>`;
+  document.body.append(dlg);
+  dlg.showModal();
+  dlg.addEventListener("click", (ev) => { if (ev.target === dlg || ev.target.closest("#installOk")) { dlg.close(); dlg.remove(); } });
+});
+if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) document.getElementById("menuInstall")?.setAttribute("hidden", "");
 if (window.SAL_STATIC && "serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 async function storesById() {
   const s = await getJSON("stores.json");
