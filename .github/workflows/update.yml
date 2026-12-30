@@ -60,7 +60,8 @@ jobs:
       - name: בדיקה שהמכונה בישראל מעדכנת
         continue-on-error: true
         run: |
-          r=$(node --no-warnings tools/home-check.mjs)
+          # המכונה מעדכנת 3 פעמים ביום, כך שבלילה עוברות עד 12 שעות בין עדכונים
+          r=$(HOME_STALE_HOURS=16 node --no-warnings tools/home-check.mjs)
           echo "$r"
           title="⚠️ המכונה בישראל לא מעדכנת מחירים"
           open=$(gh issue list -R "$REPO" --state open --search "in:title לא מעדכן" --json number -q '.[0].number')

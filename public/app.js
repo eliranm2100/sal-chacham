@@ -1398,7 +1398,7 @@ const toTop = () => (app.querySelector(".res-head") || app).scrollIntoView({ beh
 async function viewDeals() {
   app.innerHTML = `
     <div class="res-head fade-up" style="margin-top:24px"><h1>🔥 המציאות ${inArea("בכל הארץ")}</h1><span class="count" id="dCount"></span></div>
-    <p class="muted" style="margin:0 0 12px">המבצעים עם ההנחה הגדולה ביותר, לפי קבצי המבצעים הרשמיים של הרשתות. מתעדכן כל שעה. <button class="badge green" id="dLoc">📍 ${state.loc ? "שינוי אזור" : "בחירת אזור"}</button></p>
+    <p class="muted" style="margin:0 0 12px">המבצעים עם ההנחה הגדולה ביותר, לפי קבצי המבצעים הרשמיים של הרשתות. מתעדכן כמה פעמים ביום. <button class="badge green" id="dLoc">📍 ${state.loc ? "שינוי אזור" : "בחירת אזור"}</button></p>
     <div class="res-bar"><div class="filters" id="dChains"></div>
       <div class="sort" id="dSort"><button class="on" data-s="pct">הנחה הכי גדולה</button><button data-s="save">חיסכון בשקלים</button>${state.loc?.radius ? `<button data-s="km">הכי קרוב</button>` : ""}</div></div>
     <div class="pgrid" id="dGrid">${Array.from({ length: 8 }, () => `<div class="pcard sk" style="height:300px"></div>`).join("")}</div>`;
@@ -2172,28 +2172,27 @@ async function viewStatus() {
   app.innerHTML = `<div class="res-head fade-up" style="margin-top:24px"><h1>מצב הרשתות</h1></div><div class="rows" id="stRows">${Array.from({ length: 6 }, () => `<div class="sk" style="height:64px;border-radius:18px"></div>`).join("")}</div>`;
   let st;
   try { st = await api("status"); } catch (e) { $("#stRows").innerHTML = `<div class="card err">${esc(e.message)}</div>`; return; }
-  const t = (iso) => (iso ? new Date(iso).toLocaleString("he-IL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
-  const ago = (iso) => { const h = (Date.now() - Date.parse(iso)) / 36e5; return h < 1 ? "בשעה האחרונה" : h < 24 ? `לפני ${Math.round(h)} שעות` : `לפני ${Math.round(h / 24)} ימים`; };
-  const hrs = (c) => (c.last_ok ? (Date.now() - Date.parse(c.last_ok)) / 36e5 : Infinity);
-  const fresh = st.chains.filter((c) => hrs(c) < 30).length;
-  // המחירים מתעדכנים בערך כל חצי שעה: רשת שלא עודכנה 3 שעות מסומנת, ומעל יממה מקבלת אזהרה
-  const late = st.chains.filter((c) => hrs(c) >= 3).sort((a, b) => hrs(b) - hrs(a));
-  const home = st.chains.filter((c) => c.home), homeH = home.length ? Math.min(...home.map(hrs)) : 0;
-  app.querySelector(".res-head").insertAdjacentHTML("beforeend", `<span class="count">${fresh} מתוך ${st.chains.length} רשתות עודכנו ביממה האחרונה · ${st.prices.toLocaleString("he-IL")} מחירים · ${(st.products || 0).toLocaleString("he-IL")} מוצרים</span>`);
+  // מציגים רק את התאריך שאליו הנתונים מעודכנים: חלק מהרשתות מתעדכנות כמה פעמים ביום, וחלק פעם ביום
+  const day = (iso) => new Date(iso).toLocaleDateString("he-IL", { timeZone: "Asia/Jerusalem", day: "2-digit", month: "2-digit", year: "numeric" }).replace(/\//g, ".");
+  const dayKey = (d) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" });
+  const age = (c) => (c.last_ok ? Math.round((Date.parse(dayKey(new Date())) - Date.parse(dayKey(new Date(c.last_ok)))) / 864e5) : Infinity);
+  // היום או אתמול = מעודכן; לפני יומיים = מסומן; יותר מזה = אזהרה
+  const fresh = st.chains.filter((c) => age(c) <= 1).length;
+  const late = st.chains.filter((c) => age(c) >= 2).sort((a, b) => age(b) - age(a));
+  app.querySelector(".res-head").insertAdjacentHTML("beforeend", `<span class="count">${fresh} מתוך ${st.chains.length} רשתות מעודכנות להיום או לאתמול · ${st.prices.toLocaleString("he-IL")} מחירים · ${(st.products || 0).toLocaleString("he-IL")} מוצרים</span>`);
   const warn = late.length ? `<div class="card" style="padding:14px 16px;margin-bottom:14px;border:2px solid var(--accent);background:var(--accent-soft)">
-      <b>⚠️ ${late.length === 1 ? "רשת אחת לא התעדכנה" : `${late.length} רשתות לא התעדכנו`} בשעות האחרונות</b>
-      <div class="muted" style="margin-top:4px">${late.slice(0, 8).map((c) => `${esc(c.name)} (${c.last_ok ? ago(c.last_ok) : "אף פעם"})`).join(" · ")}${late.length > 8 ? " · ועוד" : ""}.
+      <b>⚠️ ${late.length === 1 ? "רשת אחת לא התעדכנה" : `${late.length} רשתות לא התעדכנו`} ביומיים האחרונים</b>
+      <div class="muted" style="margin-top:4px">${late.slice(0, 8).map((c) => `${esc(c.name)} (${c.last_ok ? "מעודכנת ל-" + day(c.last_ok) : "אף פעם"})`).join(" · ")}${late.length > 8 ? " · ועוד" : ""}.
       ${late.length === 1 ? "המחירים שלה באתר הם מהעדכון האחרון שהצליח, וייתכן שהשתנו מאז." : "המחירים שלהן באתר הם מהעדכון האחרון שהצליח, וייתכן שהשתנו מאז."}</div>
-      ${home.length && homeH >= 3 ? `<div class="muted" style="margin-top:6px">🕒 ${home.length} מהרשתות (${home.map((c) => esc(c.name)).join(", ")}) מתעדכנות בתדירות נמוכה יותר, ולכן המחירים בהן עשויים להיות מלפני כמה שעות או יותר.</div>` : ""}
     </div>` : "";
   $("#stRows").innerHTML = warn + st.chains.map((c, i) => {
-    const h = hrs(c), ok = h < 3;
+    const a = age(c), ok = a <= 1;
     return `<div class="row" style="--i:${Math.min(i, 14)}">
-      <div class="rank" style="background:${ok ? "var(--brand-soft)" : "var(--accent-soft)"}" title="${ok ? "מעודכן" : h < 30 ? "לא עודכן בשעות האחרונות" : "לא עודכן יותר מיממה"}">${ok ? "✓" : h < 30 ? "⏳" : "⚠️"}</div>
-      <div class="r-main"><div class="r-chain">${chainTag(c.name)}</div><div class="r-store">${c.stores} סניפים${c.home ? " · מתעדכנת פחות" : ""}${c.last_error ? ` · ${esc(c.last_error)}` : ""}</div></div>
-      <div class="r-price"><div style="font-weight:700">${c.last_ok ? ago(c.last_ok) : "—"}</div><div class="r-store">${t(c.last_ok)}</div></div>
+      <div class="rank" style="background:${ok ? "var(--brand-soft)" : "var(--accent-soft)"}" title="${ok ? "מעודכן" : "לא עודכן ביומיים האחרונים"}">${ok ? "✓" : "⚠️"}</div>
+      <div class="r-main"><div class="r-chain">${chainTag(c.name)}</div><div class="r-store">${c.stores} סניפים${c.last_error ? ` · ${esc(c.last_error)}` : ""}</div></div>
+      <div class="r-price"><div class="r-store">מעודכן ל-</div><div style="font-weight:700">${c.last_ok ? day(c.last_ok) : "—"}</div></div>
     </div>`;
-  }).join("") + `<p class="muted" style="text-align:center;margin-top:18px">המקור: הקבצים שכל רשת מחויבת לפרסם לפי חוק שקיפות המחירים (<a href="https://www.gov.il/he/pages/cpfta_prices_regulations" target="_blank" rel="noopener">gov.il</a>). האתר בודק עדכונים בערך כל חצי שעה.</p>`;
+  }).join("") + `<p class="muted" style="text-align:center;margin-top:18px">המקור: הקבצים שכל רשת מחויבת לפרסם לפי חוק שקיפות המחירים (<a href="https://www.gov.il/he/pages/cpfta_prices_regulations" target="_blank" rel="noopener">gov.il</a>). רוב הרשתות מתעדכנות כמה פעמים ביום, וחלקן פעם עד שלוש פעמים ביום.</p>`;
 }
 
 // ---------- navigation (bottom bar on phones) ----------
@@ -2270,10 +2269,10 @@ api("status").then((st) => {
   if (!st.lastUpdate) { $(".foot").innerHTML = "⏳ טוען מחירים מהרשתות בפעם הראשונה… זה לוקח כמה דקות."; return; }
   $("#menuWeek").hidden = !st.week;
   const d = new Date(st.lastUpdate);
-  const t = (iso) => iso ? new Date(iso).toLocaleString("he-IL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
+  const t = (iso) => iso ? new Date(iso).toLocaleDateString("he-IL", { timeZone: "Asia/Jerusalem", day: "2-digit", month: "2-digit", year: "numeric" }).replace(/\//g, ".") : "—";
   $(".foot").innerHTML = `
     <details class="sources">
-      <summary>נתונים רשמיים מקבצי שקיפות המחירים של ${st.chains.length} רשתות · ${st.prices.toLocaleString("he-IL")} מחירים · עודכן ${t(st.lastUpdate)} · מתעדכן כל שעה ${st.updating ? "· 🔄 מתעדכן עכשיו" : ""}</summary>
+      <summary>נתונים רשמיים מקבצי שקיפות המחירים של ${st.chains.length} רשתות · ${st.prices.toLocaleString("he-IL")} מחירים · עודכן ${t(st.lastUpdate)} · מתעדכן כמה פעמים ביום ${st.updating ? "· 🔄 מתעדכן עכשיו" : ""}</summary>
       <div class="src-grid">${st.chains.map((c) => `<div class="src ${c.last_error ? "bad" : ""}"><b>${esc(c.name)}</b><span>${c.stores} סניפים · ${c.last_error ? "⚠️ " + esc(c.last_error) : "עודכן " + t(c.last_ok)}</span></div>`).join("")}</div>
     </details>
     <nav class="legal-links" aria-label="מידע משפטי"><a href="#/terms">תקנון ותנאי שימוש</a><a href="#/privacy">מדיניות פרטיות</a><a href="#/access">הצהרת נגישות</a><a href="#/status">מצב הרשתות</a></nav>
