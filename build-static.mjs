@@ -54,7 +54,9 @@ for (const c of chains) {
 const chainList = [...byName.values()].sort((a, b) => b.stores - a.stores);
 const nameIdx = new Map(chainList.map((c, i) => [c.name, i]));
 const chainIdx = new Map(chains.map((c) => [c.chain_id, nameIdx.get(c.name)]));
-const stores = db.prepare("SELECT sid, chain_id, store_id, name, address, city, sub_chain FROM stores").all();
+const stores = db.prepare("SELECT sid, chain_id, store_id, name, address, city, sub_chain FROM stores").all().filter((s) => !/ספירות מלאי/.test(s.name));
+// ביילו שם הסניף ממשיך ב"ניתוב" ובשם של מפעיל התחנה: פרט פנימי שלא מציגים
+for (const s of stores) s.name = s.name.replace(/\s*-\s*ניתוב.*$/, "").trim() || s.name;
 const storeGeo = loadStoreGeo();
 // רשתות שלא פרסמו את מיקומי הסניפים שלהן (למשל רמי לוי): פחות מ-20% מהסניפים עם עיר
 const located = new Map();
@@ -81,8 +83,10 @@ put("stores.json", {
   stores: stores.map((s) => {
     const g = storeGeo[`${s.chain_id}:${s.store_id}`];
     // יש רשתות שכותבות "unknown" במקום כתובת
-    const address = /^(unknown|null|none|n\/a|לא ידוע|-+|0)$/i.test((s.address || "").trim()) ? "" : s.address;
-    return [s.sid, chainIdx.get(s.chain_id), s.name, address, s.city, ONLINE.test(s.name + " " + s.sub_chain) ? 1 : 0, ...(g && !farOff(g, s.city) ? g : [])];
+    // יש רשתות שרושמות כתובת אתר במקום כתובת, או באמצע הרחוב. סניף שהכתובת שלו היא רק אתר הוא חנות באינטרנט
+    const site = /(https?:|www\.)\S*/i.test(s.address || ""), street = (s.address || "").replace(/(https?:|www\.)\S*/gi, " ").replace(/\bhttp\b/gi, " ").replace(/\s+/g, " ").trim();
+    const address = /^(unknown|null|none|n\/a|לא ידוע|-+|0)$/i.test(street) ? "" : street;
+    return [s.sid, chainIdx.get(s.chain_id), s.name, address, s.city, ONLINE.test(s.name + " " + s.sub_chain) || (site && !address) ? 1 : 0, ...(g && !farOff(g, s.city) ? g : [])];
   }),
 });
 // [עיר, סניפים, רשתות, מזרח, צפון] (ק"מ ברשת ישראל, לחישוב "עד X ק"מ")
