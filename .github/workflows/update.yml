@@ -46,10 +46,10 @@ jobs:
           ISRAEL: skip
           NO_IMAGES: 1
 
-      # רשתות שחוסמות גישה מחו"ל נשאבות במחשב הביתי ומועלות כקובץ לשחרור local-data
-      - name: מיזוג הרשתות מהמחשב הביתי
+      # רשתות שחוסמות גישה מחו"ל נשאבות במכונה בישראל (Oracle) ובמחשב הביתי, ומועלות כקבצים לשחרור local-data
+      - name: מיזוג הרשתות מישראל
         run: |
-          gh release download local-data -p local-chains.db.gz -D data --clobber -R ${{ github.repository }} || true
+          gh release download local-data -p 'local-*.db.gz' -D data --clobber -R ${{ github.repository }} || true
           gh release download local-data -p chain-images.json -O data/chain-images.home.json --clobber -R ${{ github.repository }} || true
           node --no-warnings import-local.mjs
         env:
