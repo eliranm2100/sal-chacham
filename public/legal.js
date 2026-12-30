@@ -8,7 +8,7 @@ export const OPERATOR = {
 // פרסומות Google AdSense. כל עוד client ריק אין באתר שום קוד פרסום, ומדיניות הפרטיות אומרת זאת.
 // client = "ca-pub-..." מפעיל את הקוד בדפי המחירון והמאמרים (לא באפליקציה עצמה), את ads.txt ואת סעיף הפרסומות במדיניות.
 // slot = מספר יחידת המודעה, אחרי שהאתר אושר
-export const ADS = { client: "", slot: "" };
+export const ADS = { client: "ca-pub-5958270777493851", slot: "" };
 const C = `<a href="mailto:${OPERATOR.email}" dir="ltr">${OPERATOR.email}</a>`;
 
 export const TERMS = `
