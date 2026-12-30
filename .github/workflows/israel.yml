@@ -19,7 +19,7 @@ permissions:
 jobs:
   fetch:
     runs-on: [self-hosted, israel]
-    timeout-minutes: 90
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
       - name: שאיבה, אריזה והעלאה
