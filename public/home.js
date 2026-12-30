@@ -13,7 +13,10 @@ export const img = (src, cls = "s-img", name = "") => src
 export const CATS = [["תינוקות", "👶"], ["חיות מחמד", "🐶"], ["ניקיון ונייר", "🧻"], ["טיפוח ופארם", "🧴"], ["יין ואלכוהול", "🍷"], ["פירות וירקות", "🍎"], ["משקאות", "🥤"],
   ["חלב, גבינות וביצים", "🥛"], ["בשר, עוף ודגים", "🥩"], ["קפואים", "🧊"], ["חטיפים וממתקים", "🍫"], ["לחם ומאפים", "🍞"], ["מכולת ושימורים", "🥫"]];
 const CAT_ORDER = [7, 12, 10, 11, 8, 6, 5, 9, 2, 3, 0, 4, 1];
-export const catTiles = (active = null) => CAT_ORDER.map((i, k) => `<a class="cat-tile ${i === active ? "on" : ""}" href="#/c/${i}" style="--i:${k}"><span>${CATS[i][1]}</span>${esc(CATS[i][0])}</a>`).join("");
+// גוון הרקע של כל אריח, לפי מספר הקטגוריה
+const CAT_HUE = [330, 30, 200, 300, 345, 100, 195, 265, 5, 210, 15, 35, 50];
+// אייקוני תלת-ממד: Fluent Emoji של מיקרוסופט (רישיון MIT, public/cats/LICENSE.txt)
+export const catTiles = (active = null) => CAT_ORDER.map((i, k) => `<a class="cat-tile ${i === active ? "on" : ""}" href="#/c/${i}" style="--i:${k};--h:${CAT_HUE[i]}"><img src="cats/${i}.png" alt="" width="256" height="256" loading="lazy" decoding="async"><b>${esc(CATS[i][0])}</b></a>`).join("");
 export const narrow = () => typeof matchMedia === "function" && matchMedia("(max-width: 720px)").matches;
 const QUICK = ["מחיר מפוקח", "חלב 3%", "לחם אחיד", "ביצים L", "במבה", "קוטג'", "קפה נמס", "שמן קנולה", "פסטה", "אורז", "נייר טואלט"];
 
@@ -34,6 +37,8 @@ export function searchHTML(big, value = "") {
 
 export const homeHTML = (more = "") => `
     <section class="hero">
+      <div class="hero-float" aria-hidden="true"><img src="cats/cart.png" alt=""><img src="cats/7.png" alt=""><img src="cats/11.png" alt=""><img src="cats/5.png" alt=""></div>
+      <span class="live"><i></i>32 רשתות · מחירים מתעדכנים כל שעה</span>
       <h1>איפה הכי <span class="grad">זול</span> היום?</h1>
       <p>חפשו מוצר, בנו סל, ונראה לכם באיזה סופר תשלמו הכי פחות. בלי בלגן.</p>
       ${searchHTML(true)}
@@ -65,4 +70,6 @@ export const homeHTML = (more = "") => `
 export const homeMoreHTML = (d) => `${d.baskets?.length ? `<h2 class="section-title">מתחילים מסל מוכן</h2>
     <div class="ready">${d.baskets.map((b) => `<a href="#/basket?l=${b.l.map((bc) => `${encodeURIComponent(bc)}*1`).join(",")}"><span class="r-ic">${esc(b.icon)}</span><b>${esc(b.title)}</b><small>${b.n} מוצרים${b.from ? ` · מ-${ils(b.from)}` : ""}</small><span class="r-go">לסל ←</span></a>`).join("")}</div>` : ""}
     ${d.shelf?.length ? `<h2 class="section-title">מחירים מהמדף <span class="count">· המחיר הכי נמוך בארץ</span></h2>
-    <div class="shelf-wrap"><div class="shelf">${d.shelf.map((p) => `<a href="#/p/${encodeURIComponent(p.bc)}">${img(p.img, "", p.name)}<b>${ils(p.low)}</b><span>${esc(p.name)}</span><small>${esc(p.c)}</small></a>`).join("")}</div></div>` : ""}`;
+    <div class="shelf-wrap"><div class="shelf" style="--n:${d.shelf.length}">${shelfItems(d.shelf)}${shelfItems(d.shelf, true)}</div></div>` : ""}`;
+// המדף זז לבד: הפריטים מופיעים פעמיים כדי שהתנועה תהיה רציפה. העותק השני מוסתר מקוראי מסך ומהמקלדת
+const shelfItems = (list, copy = false) => list.map((p) => `<a href="#/p/${encodeURIComponent(p.bc)}"${copy ? ` aria-hidden="true" tabindex="-1"` : ""}>${img(p.img, "", p.name)}<b><small>מ-</small>${ils(p.low)}</b><span>${esc(p.name)}</span><small>${esc(p.c)}</small></a>`).join("");
