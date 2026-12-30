@@ -3,9 +3,11 @@
 // צריך שני סודות ב-GitHub: TELEGRAM_BOT_TOKEN ו-TELEGRAM_CHAT_ID (למשל ‎@salchacham). בלעדיהם לא נשלח כלום.
 // התאריך של ההודעה האחרונה נשמר ב-data/telegram-last.txt (מועלה לשחרור site-state), כדי לא לשלוח פעמיים.
 // הרצה לבדיקה בלי שליחה: DRY=1 node tools/telegram-daily.mjs
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, mkdtempSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { categoryOf, CATEGORIES } from "../lib/names.mjs";
 
 const HERE = fileURLToPath(new URL("..", import.meta.url));
@@ -26,14 +28,17 @@ if (!DRY) {
 const read = (f) => JSON.parse(readFileSync(join(HERE, "dist", "data", f), "utf8"));
 const deals = read("deals.json"), st = read("stores.json");
 // המחיר הרגיל הזול ביותר בארץ לכל מוצר: "מבצע" שיקר ממנו הוא לא מבצע
-const lowest = new Map(read("products.json").p.map((p) => [p[0], p[5]]));
+const prods = read("products.json").p;
+const lowest = new Map(prods.map((p) => [p[0], p[5]]));
+const lowestImg = new Map(prods.map((p) => [p[0], p[8]]));
+const imgUrl = (bc, u) => (!u ? "" : u === "rl" ? `https://img.rami-levy.co.il/product/${bc}/small.jpg` : u.startsWith("http") ? u : "https://images.openfoodfacts.org/images/products/" + u);
 const storeOf = new Map(st.stores.map((s) => [s[0], s]));
 const esc = (s) => String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
 const nis = (n) => `${(+n).toFixed(2)} ₪`;
 
 // מבצעים פתוחים לכולם (בלי מועדון ובלי תנאי) שתקפים בהרבה סניפים, מגוונים: עד 2 לכל רשת ולא אותו מוצר בכמה טעמים
 const MIN_STORES = 20;
-const picked = [], perChain = new Map(), seen = new Set(), shown = [];
+const picked = [], cards = [], perChain = new Map(), seen = new Set(), shown = [];
 const wordsOf = (name) => new Set(name.replace(/[^א-תa-zA-Z ]/g, " ").split(/\s+/).filter((w) => w.length > 2 && !/^(גרם|ליטר|יחידות|מארז)$/.test(w)));
 for (const d of deals.c["*"] || []) {
   const [bc, sid, price, sale, qty, club, until, cond, n = 1] = d;
@@ -51,20 +56,81 @@ for (const d of deals.c["*"] || []) {
   seen.add(key); perChain.set(chain, (perChain.get(chain) || 0) + 1);
   const url = existsSync(join(HERE, "dist", "prices", "p", `${bc}.html`)) ? `${SITE}prices/p/${bc}.html` : `${SITE}#/p/${bc}`;
   picked.push(`• <a href="${url}">${esc(p[0])}</a>\n   <b>${nis(sale)}</b> במקום ${nis(price)} (−${Math.round((1 - sale / price) * 100)}%)${qty > 1 ? ` בקניית ${qty}` : ""} · ${esc(chain)}, ב-${n} סניפים${until ? ` · עד ${until}` : ""}`);
+  cards.push({ name: p[0], img: imgUrl(bc, lowestImg.get(String(bc))), sale, price, qty, chain, n });
   if (picked.length >= 10) break;
 }
 if (!picked.length) { console.log("אין מבצעים להיום"); process.exit(0); }
 
-const [y, m, dd] = today.split("-");
-const text = `🔥 <b>המבצעים הכי חזקים היום</b> · ${dd}/${m}\n\n${picked.join("\n\n")}\n\n` +
-  `📍 <a href="${SITE}prices/deals.html">כל המבצעים, ולפי עיר</a>\n🧺 <a href="${SITE}">איפה הסל שלכם הכי זול</a>`;
-if (DRY) { console.log(text); process.exit(0); }
+const [, m, dd] = today.split("-");
+const links = `📍 <a href="${SITE}prices/deals.html">כל המבצעים, ולפי עיר</a>\n🧺 <a href="${SITE}">איפה הסל שלכם הכי זול</a>`;
+const message = (l) => `🔥 <b>המבצעים הכי חזקים היום</b> · ${dd}/${m}\n\n${l.join("\n\n")}\n\n${links}`;
+const text = message(picked);
+// כיתוב של תמונה בטלגרם מוגבל ל-1024 תווים (בלי התגיות): כמה מבצעים שנכנסים
+const visible = (t) => t.replace(/<[^>]+>/g, "").replace(/&(amp|lt|gt);/g, "x").length;
+let k = picked.length; while (k > 1 && visible(message(picked.slice(0, k))) > 1000) k--;
+const caption = message(picked.slice(0, k));
 
-const r = await fetch(`https://api.telegram.org/bot${TOKEN}/sendMessage`, {
-  method: "POST", headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ chat_id: CHAT, text, parse_mode: "HTML", link_preview_options: { is_disabled: true } }),
-});
-const j = await r.json().catch(() => ({}));
-if (!j.ok) { console.error("השליחה לטלגרם נכשלה:", j.description || r.status); process.exit(1); }
+// תמונה ממותגת עם 6 המבצעים הראשונים, מצוירת בכרום בלי ממשק (קיים בשרתים של גיטהאב)
+function card() {
+  const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/bin/chromium", "C:/Program Files/Google/Chrome/Application/chrome.exe"].find((x) => x && existsSync(x));
+  if (!chrome) { console.log("אין כרום: שולחים בלי תמונה"); return null; }
+  const pub = (f) => pathToFileURL(join(HERE, "public", f)).href;
+  const items = cards.slice(0, 6).map((c) => `<div class="c">
+  <div class="pic">${c.img ? `<img src="${esc(c.img)}" referrerpolicy="no-referrer">` : ""}<span class="off">−${Math.round((1 - c.sale / c.price) * 100)}%</span></div>
+  <div class="nm">${esc(c.name)}</div>
+  <div class="pr"><b>${(+c.sale).toFixed(2)}<small> ₪</small></b><s>${(+c.price).toFixed(2)} ₪</s></div>
+  <div class="ch">${esc(c.chain)}${c.qty > 1 ? ` · בקניית ${c.qty}` : ""}</div></div>`).join("");
+  const html = `<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><style>
+@font-face{font-family:Rubik;font-weight:300 900;src:url(${pub("fonts/rubik-he.woff2")})}
+@font-face{font-family:RubikL;font-weight:300 900;src:url(${pub("fonts/rubik-la.woff2")})}
+@font-face{font-family:Secular;src:url(${pub("fonts/secular-he.woff2")})}
+*{box-sizing:border-box;margin:0}
+body{width:1080px;height:1350px;background:#123b2c;font-family:Rubik,RubikL,sans-serif;color:#123228;padding:48px 44px;display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:center;gap:22px;color:#fff}
+header img{width:96px;height:96px;border-radius:24px}
+.brand{font-family:Secular,Rubik;font-size:58px;line-height:1}
+.sub{font-size:30px;color:#def78a;margin-top:8px;font-weight:600}
+.date{margin-inline-start:auto;background:#def78a;color:#123b2c;font-weight:800;font-size:34px;padding:12px 26px;border-radius:999px}
+.g{flex:1;display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr;gap:22px;margin:40px 0 32px}
+.c{background:#fbfaf5;border-radius:28px;padding:20px;display:flex;flex-direction:column;min-height:0}
+.pic{position:relative;height:230px;background:#fff;border-radius:20px;display:grid;place-items:center;font-size:90px}
+.pic img{max-width:88%;max-height:88%;object-fit:contain}
+.off{direction:ltr;position:absolute;top:12px;right:12px;background:#e5484d;color:#fff;font-weight:800;font-size:30px;padding:6px 14px;border-radius:14px}
+.nm{font-size:27px;font-weight:600;line-height:1.25;margin-top:16px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:68px}
+.pr{margin-top:auto;padding-top:10px;display:flex;align-items:baseline;gap:12px;white-space:nowrap}
+.pr b{font-size:48px;font-weight:900;color:#0e7a52}.pr small{font-size:30px}
+.pr s{font-size:25px;color:#5b6a62}
+.ch{font-size:23px;color:#5b6a62;margin-top:4px}
+footer{display:flex;justify-content:space-between;align-items:center;color:#fff;font-size:32px;font-weight:600}
+footer b{color:#def78a;font-size:38px;font-weight:800;direction:ltr}
+</style><body>
+<header><img src="${pub("icon-192.png")}"><div><div class="brand">זול בסל</div><div class="sub">המבצעים הכי חזקים היום</div></div><div class="date">${dd}/${m}</div></header>
+<div class="g">${items}</div>
+<footer><span>השוואת מחירים בכל רשתות הסופר</span><b>zolbasal.com</b></footer></body></html>`;
+  try {
+    const dir = mkdtempSync(join(tmpdir(), "card-")), page = join(dir, "card.html"), png = join(dir, "card.png");
+    writeFileSync(page, html);
+    execFileSync(chrome, ["--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars", `--user-data-dir=${join(dir, "prof")}`,
+      "--window-size=1080,1350", "--virtual-time-budget=15000", `--screenshot=${png}`, pathToFileURL(page).href], { stdio: "ignore", timeout: 60000 });
+    // בווינדוס כרום חוזר לפני שהקובץ נכתב: מחכים לו עד חצי דקה
+    for (let i = 0; i < 60 && !existsSync(png); i++) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
+    return existsSync(png) ? readFileSync(png) : null;
+  } catch (e) { console.log("התמונה נכשלה:", e.message); return null; }
+}
+
+const png = card();
+if (DRY) { console.log(text); if (png) { writeFileSync(join(HERE, "data", "telegram-card.png"), png); console.log("התמונה נשמרה ב-data/telegram-card.png"); } process.exit(0); }
+
+const api = (method, body) => fetch(`https://api.telegram.org/bot${TOKEN}/${method}`, { method: "POST", body }).then((r) => r.json().catch(() => ({ description: r.status })));
+let j = { ok: false };
+if (png) {
+  const fd = new FormData();
+  fd.append("chat_id", CHAT); fd.append("caption", caption); fd.append("parse_mode", "HTML");
+  fd.append("photo", new Blob([png], { type: "image/png" }), "deals.png");
+  j = await api("sendPhoto", fd);
+  if (!j.ok) console.log("שליחת התמונה נכשלה, שולחים טקסט:", j.description);
+}
+if (!j.ok) j = await api("sendMessage", new Blob([JSON.stringify({ chat_id: CHAT, text, parse_mode: "HTML", link_preview_options: { is_disabled: true } })], { type: "application/json" }));
+if (!j.ok) { console.error("השליחה לטלגרם נכשלה:", j.description); process.exit(1); }
 writeFileSync(LAST, today);
-console.log(`נשלח לטלגרם: ${picked.length} מבצעים`);
+console.log(`נשלח לטלגרם: ${png ? `תמונה ו-${k}` : picked.length} מבצעים`);
