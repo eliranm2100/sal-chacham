@@ -23,6 +23,14 @@ jobs:
     timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
+      # הבוט של טלגרם רץ במכונה הזו כל הזמן (שירות zb-bot): מעדכנים את הקוד שלו אם השתנה
+      - name: עדכון הבוט
+        continue-on-error: true
+        run: |
+          if ! cmp -s tools/bot-live.mjs ~/zb-bot/bot-live.mjs || ! cmp -s tools/status-report.mjs ~/zb-bot/status-report.mjs; then
+            install -m 644 tools/bot-live.mjs tools/status-report.mjs ~/zb-bot/
+            sudo systemctl restart zb-bot && echo "הבוט עודכן"
+          fi
       - name: שאיבה, אריזה והעלאה
         run: |
           mkdir -p ~/zb-data

@@ -1,5 +1,5 @@
 // דוח מצב לבעל האתר בטלגרם, כל 6 שעות (status.yml): האתר, הרשתות, השרתים והתראות פתוחות.
-// נשלח בהודעה פרטית מהבוט אל ADMIN_CHAT_ID. DRY=1: מדפיס במקום לשלוח
+// נשלח בהודעה פרטית מהבוט אל ADMIN_CHAT_ID (ורק אליו). גם הבוט שולח אותו כשבעל האתר כותב לו "סטטוס". DRY=1: מדפיס במקום לשלוח
 const SITE = "https://zolbasal.com/";
 const REPO = process.env.GITHUB_REPOSITORY || "eliranm2100/sal-chacham";
 const { TELEGRAM_BOT_TOKEN: BOT, ADMIN_CHAT_ID: CHAT, GH_TOKEN, DRY } = process.env;
@@ -10,7 +10,8 @@ const date = (d) => new Date(d).toLocaleDateString("he-IL", { timeZone: "Asia/Je
 const time = (d) => new Date(d).toLocaleString("he-IL", { timeZone: "Asia/Jerusalem", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(/\//g, ".");
 const ago = (d) => { const h = (Date.now() - Date.parse(d)) / 36e5; return h < 1 ? `לפני ${Math.max(1, Math.round(h * 60))} דק'` : h < 48 ? `לפני ${Math.round(h)} שע'` : `לפני ${Math.round(h / 24)} ימים`; };
 const days = (d) => Math.round((Date.parse(dayKey(Date.now())) - Date.parse(dayKey(d))) / 864e5);
-const gh = async (path) => { const r = await fetch(`https://api.github.com/repos/${REPO}/${path}`, { headers: { authorization: `Bearer ${GH_TOKEN}`, accept: "application/vnd.github+json" } }); if (!r.ok) throw new Error(`GitHub ${r.status}`); return r.json(); };
+// המאגר ציבורי: גם בלי מפתח (מהבוט במכונה בירושלים) אפשר לקרוא את מצב הריצות
+const gh = async (path) => { const r = await fetch(`https://api.github.com/repos/${REPO}/${path}`, { headers: { accept: "application/vnd.github+json", "user-agent": "zolbasal-status", ...(GH_TOKEN ? { authorization: `Bearer ${GH_TOKEN}` } : {}) } }); if (!r.ok) throw new Error(`GitHub ${r.status}`); return r.json(); };
 
 const lines = [];
 const problems = [];
@@ -47,7 +48,7 @@ const FLOWS = [
   ["superpharm.yml", "סופר פארם מהמאגר הפתוח", 30],
   ["deploy.yml", "פרסום קוד", null],
 ];
-if (GH_TOKEN) {
+{
   lines.push("");
   for (const [file, name, maxH] of FLOWS) {
     try {

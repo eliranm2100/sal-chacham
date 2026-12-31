@@ -113,21 +113,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
 
-      # התראות מחיר בבוט: המנויים נשמרים מוצפנים בשחרור site-state
-      - name: התראות מחיר בטלגרם
-        continue-on-error: true
-        run: |
-          set -e
-          # אם הקובץ קיים ולא ירד, עוצרים (כדי לא לדרוס את המנויים בקובץ ריק)
-          names=$(gh release view site-state --json assets -q '.assets[].name' -R ${{ github.repository }})
-          if echo "$names" | grep -qx alerts.enc; then
-            gh release download site-state -p alerts.enc -D data --clobber -R ${{ github.repository }}
-          fi
-          node --no-warnings tools/price-alerts.mjs
-          gh release upload site-state data/alerts.enc --clobber -R ${{ github.repository }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      # התראות המחיר בבוט רצות כל הזמן במכונה בירושלים (tools/bot-live.mjs), כדי לענות לגולשים מיד
 
       - name: שמירת מצב האתר
         continue-on-error: true
