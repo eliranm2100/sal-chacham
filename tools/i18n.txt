@@ -425,7 +425,7 @@
 שופרסל|Shufersal|Шуферсаль|Shufersal|شوفرسال
 סופר פארם|Super-Pharm|Супер-Фарм|Super-Pharm|سوبر فارم
 יילו (פז|Yellow (Paz|Yellow (Паз|Yellow (Paz|يلو (باز
-דור אלון|Dor Alon|Дор Алон|Dor Alon|دور ألون
+דור אלון / AM:PM|Dor Alon / AM:PM|Дор Алон / AM:PM|Dor Alon / AM:PM|دور ألون / AM:PM
 קרפור|Carrefour|Карфур|Carrefour|كارفور
 סופר ספיר|Super Sapir|Супер Сапир|Super Sapir|سوبر سابير
 רמי לוי|Rami Levy|Рами Леви|Rami Levy|رامي ليفي
