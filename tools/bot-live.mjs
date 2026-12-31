@@ -69,9 +69,17 @@ const esc = (s) => String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<"
 const link = (bc, name) => `<a href="${SITE}#/p/${bc}">${esc(name)}</a>`;
 
 // ---------- טלגרם ----------
+// החיבור מהמכונה לטלגרם נקטע לפעמים לרגע: מנסים שוב (עד 5 פעמים) כדי שתשובה לגולש לא תלך לאיבוד
 const api = async (method, body) => {
-  const r = await fetch(`https://api.telegram.org/bot${TOKEN}/${method}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  return r.json().catch(() => ({ ok: false, error_code: r.status }));
+  for (let i = 0; ; i++) {
+    try {
+      const r = await fetch(`https://api.telegram.org/bot${TOKEN}/${method}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(method === "getUpdates" ? 70e3 : 20e3) });
+      return await r.json().catch(() => ({ ok: false, error_code: r.status }));
+    } catch (e) {
+      if (method === "getUpdates" || i >= 4) throw e;
+      await new Promise((ok) => setTimeout(ok, 2000 * 2 ** i));
+    }
+  }
 };
 const send = (chat, text) => api("sendMessage", { chat_id: chat, text, parse_mode: "HTML", link_preview_options: { is_disabled: true } });
 
