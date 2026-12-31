@@ -125,7 +125,15 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 16px 80px; min-height: 100v
 .hero-float img:nth-child(3) { bottom: 8%; left: 9%; rotate: 12deg; animation-delay: -4s; width: clamp(46px, 7vw, 96px); }
 .hero-float img:nth-child(4) { bottom: 12%; right: 8%; rotate: -6deg; animation-delay: -5.5s; width: clamp(42px, 6vw, 84px); }
 @keyframes floaty { 50% { transform: translateY(-14px); } }
-@media (max-width: 720px) { .hero-float img:nth-child(n+3) { display: none; } .hero-float img { opacity: .55; } }
+/* בטלפון: האייקונים בפינות העליונות, מעל התג, כדי ששום דבר לא יסתיר אותם */
+@media (max-width: 720px) {
+  .hero { padding-top: 78px !important; }
+  .hero .live { white-space: nowrap; font-size: calc(13px * var(--fs)); }
+  .hero-float img { width: 58px !important; top: 12px !important; bottom: auto !important; }
+  .hero-float img:nth-child(1) { right: 16px; left: auto; }
+  .hero-float img:nth-child(2) { left: 16px; right: auto; }
+  .hero-float img:nth-child(n+3) { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { .hero-float img, .hero .live i { animation: none; } }
 :root[data-theme="dark"] .hero { background: radial-gradient(60% 80% at 100% 0, hsl(78 50% 25% / .45), transparent 70%), radial-gradient(50% 70% at 0 100%, hsl(160 50% 22% / .5), transparent 70%); }
 .hero h1 .grad { background: linear-gradient(90deg, var(--brand), var(--brand-2), #3bb3ff); -webkit-background-clip: text; background-clip: text; color: transparent; }

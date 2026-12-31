@@ -38,7 +38,7 @@ export function searchHTML(big, value = "") {
 export const homeHTML = (more = "") => `
     <section class="hero">
       <div class="hero-float" aria-hidden="true"><img src="cats/cart.png" alt=""><img src="cats/7.png" alt=""><img src="cats/11.png" alt=""><img src="cats/5.png" alt=""></div>
-      <span class="live"><i></i>32 רשתות · מחירים מתעדכנים כמה פעמים ביום</span>
+      <span class="live"><i></i>32 רשתות · מתעדכן כמה פעמים ביום</span>
       <h1>איפה הכי <span class="grad">זול</span> היום?</h1>
       <p>חפשו מוצר, בנו סל, ונראה לכם באיזה סופר תשלמו הכי פחות. בלי בלגן.</p>
       ${searchHTML(true)}
