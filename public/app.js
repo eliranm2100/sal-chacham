@@ -17,6 +17,11 @@ const hue = (name = "") => { let h = 7; for (const c of name) h = (h * 31 + c.ch
 const initials = (n = "") => n.replace(/\(.*?\)/g, "").replace(/[^֐-׿a-zA-Z0-9 ]/g, " ").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("");
 const chainTag = (name, cls = "") => `<span class="ctag ${cls}" style="--h:${hue(name)}"><i>${esc(initials(name))}</i><span>${esc(name)}</span></span>`;
 const chainTags = (list = [], max = 4) => list.slice(0, max).map((c) => chainTag(c, "sm")).join("") + (list.length > max ? `<span class="ctag sm more">+${list.length - max}</span>` : "");
+
+// אייקוני שיתוף ברורים: וואטסאפ אמיתי ושיתוף כללי, במקום אימוג'י מגש שלא מובן
+const WA_ICON = `<svg class="wa-ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="#25D366" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/><path fill="#fff" d="M8.9 7.1c.2-.5.5-.6.8-.6h.7c.2 0 .5.1.7.6l.9 2.2c.1.2 0 .5-.2.7l-.6.7c.7 1.4 1.9 2.6 3.3 3.3l.7-.6c.2-.2.5-.3.7-.2l2.2.9c.5.2.6.5.6.7v.7c0 .3-.1.6-.5.8-2.9 1.1-7.5-1.4-9.5-5-.8-1.5-.9-3-.4-4.2z"/></svg>`;
+const SHARE_ICON = `<svg class="share-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>`;
+const PIN_ICON = `<svg class="share-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.3-6.5-10.4A6.5 6.5 0 0 1 12 4a6.5 6.5 0 0 1 6.5 6.6C18.5 15.7 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.3"/></svg>`;
 const UNIT = ["ל-100 גרם", 'ל-100 מ"ל', "ליחידה", 'לק"ג'];
 const perUnit = (price, p) => (p?.per ? `${ils(price / p.per)} ${UNIT[p.unit]}` : "");
 // "ב" + האזור, בעברית תקינה ("באזור שלי" ולא "בהמיקום שלי")
@@ -362,7 +367,7 @@ function navLinks(s) {
   if (s.x != null) { const [lat, lon] = fromITM(s.x, s.y); const ll = `${lat.toFixed(6)},${lon.toFixed(6)}`; w = `https://waze.com/ul?ll=${ll}&navigate=yes`; g = `https://www.google.com/maps/dir/?api=1&destination=${ll}`; }
   else if (s.address) { const q = encodeURIComponent(`${s.chain} ${s.store} ${s.address}`); w = `https://waze.com/ul?q=${q}&navigate=yes`; g = `https://www.google.com/maps/search/?api=1&query=${q}`; }
   else return "";
-  return `<span class="nav-links"><a href="${w}" target="_blank" rel="noopener" aria-label="ניווט ב-Waze אל ${esc(s.store)}">🚗 Waze</a><a href="${g}" target="_blank" rel="noopener" aria-label="ניווט במפות Google אל ${esc(s.store)}">🗺️ מפות</a></span>`;
+  return `<span class="nav-links"><a href="${w}" target="_blank" rel="noopener" aria-label="ניווט ב-Waze אל ${esc(s.store)}">${PIN_ICON} Waze</a><a href="${g}" target="_blank" rel="noopener" aria-label="ניווט במפות Google אל ${esc(s.store)}">${PIN_ICON} מפות</a></span>`;
 }
 
 // ---------- location ----------
@@ -625,8 +630,8 @@ function renderDrawer() {
       <a class="ghost-btn" href="#/lists" id="goLists">📂 הרשימות שלי</a>
       <button class="ghost-btn" id="voiceBtn">🗣️ הוספה בקול</button>
       <a class="ghost-btn" href="#/receipt" id="goReceipt">🧾 סריקת קבלה</a>
-      <button class="ghost-btn" id="waBasket">📤 וואטסאפ</button>
-      <button class="ghost-btn" id="shareBasket">🔗 שיתוף</button>
+      <button class="ghost-btn" id="waBasket">${WA_ICON} וואטסאפ</button>
+      <button class="ghost-btn" id="shareBasket">${SHARE_ICON} שיתוף</button>
       ${familyOn ? `<a class="ghost-btn" href="#/family" id="goFamily" style="grid-column:1/-1">👨‍👩‍👧 ${family?.id ? "הסל משותף" : "סל משותף למשפחה"}</a>` : ""}
       <button class="ghost-btn" id="clearBtn">ריקון הסל${family?.id ? " (לכולם)" : ""}</button>
     </div>`;
@@ -671,7 +676,7 @@ function setupSearch() {
           ${p.chainList?.length ? `<div class="s-chains">${chainTags(p.chainList, 3)}</div>` : p.chains ? `<div class="s-sub">${p.chains} רשתות · ${p.stores} סניפים</div>` : ""}
         </div>
         <div class="s-price">${p.priceMin != null ? `<small>החל מ-</small>${ils(p.priceMin)}${p.cheapChain ? `<small>ב${esc(p.cheapChain)}</small>` : ""}` : ""}</div>
-        <button class="s-add" data-add="${i}" title="הוספה לסל" aria-label="הוספה לסל">＋</button>
+        <button class="s-add labeled" data-add="${i}" title="הוספה לסל" aria-label="הוספה לסל">＋ לסל</button>
       </div>`).join("") + `<button class="s-more" id="sAll">הצגת כל ${total > items.length ? total : ""} התוצאות ←</button>`;
     box.classList.add("open");
   };
@@ -768,7 +773,7 @@ const productCard = (p, i) => `
         <div class="pc-range">${p.priceMax > p.priceMin ? `עד ${ils(p.priceMax)} · ` : ""}${p.stores} סניפים</div>
         ${p.per ? `<div class="pc-unit">${perUnit(p.priceMin, p)}</div>` : ""}
       </div>
-      <button class="s-add" data-add title="הוספה לסל" aria-label="הוספה לסל">＋</button>
+      <button class="s-add labeled" data-add title="הוספה לסל" aria-label="הוספה לסל">＋ לסל</button>
     </div>
   </article>`;
 
@@ -870,7 +875,7 @@ async function viewProduct(id) {
           <div class="stepper" id="pQty"><button data-d="1">＋</button><span>1</span><button data-d="-1">−</button></div>
           <button class="btn" id="pAdd">＋ הוספה לסל</button>
           <button class="chip fav-btn ${isFav(id) ? "on" : ""}" id="pFav" aria-pressed="${isFav(id)}">${isFav(id) ? "★ במעקב מחיר" : "☆ מעקב מחיר"}</button>
-          <button class="chip" id="pShare">🔗 שיתוף</button>
+          <button class="chip" id="pShare">${SHARE_ICON} שיתוף</button>
           ${m.stores >= 100 ? `<a class="chip" href="https://t.me/SalChachamBot?start=${encodeURIComponent(id)}" target="_blank" rel="noopener">🔔 התראה בטלגרם</a>` : ""}
         </div>
       </div>
@@ -1338,7 +1343,7 @@ function renderBasketResults(animate) {
       return l ? `<div class="sb-line"><span>${esc(b.name)} ${qtyTxt(b)} ${l.sale ? "🔥" : ""}</span><b>${ils(l.total)}</b></div>`
                : `<div class="sb-line miss"><span>❌ ${esc(b.name)}</span><span>חסר בסניף${bOpts.subs ? ", ואין מוצר דומה" : ""}</span></div>`;
     }).join("")}
-      <div class="sb-actions"><button class="btn shop-here" data-shop="${i}">🛒 קנייה בסניף הזה</button><button class="ghost-btn shop-here" data-wa="${i}">📤 וואטסאפ</button></div></div>`);
+      <div class="sb-actions"><button class="btn shop-here" data-shop="${i}">🛒 קנייה בסניף הזה</button><button class="ghost-btn shop-here" data-wa="${i}">${WA_ICON} וואטסאפ</button></div></div>`);
   };
   const onRows = (e) => {
     const sh = e.target.closest("[data-shop]"), wa = e.target.closest("[data-wa]");
@@ -1447,7 +1452,7 @@ async function viewDeals() {
           <div class="pc-range"><s>${ils(d.reg)}</s> · חוסכים ${ils(d.reg - d.sale)}${d.minQty > 1 ? ` ליח'` : ""}</div>
           <div class="pc-unit">${d.minQty > 1 ? `בקנייה של ${d.minQty} יח'` : "ליחידה"}${d.club ? " · מועדון" : ""}${d.until ? ` · עד ${d.until}` : ""}</div>
           ${d.cond ? `<div class="pc-cond">מותנה בקנייה מעל ${ils(d.cond)}</div>` : ""}
-        </div><div class="deal-btns"><button class="s-add" data-share title="שיתוף המבצע" aria-label="שיתוף המבצע כתמונה">📤</button><button class="s-add" data-add title="הוספה לסל" aria-label="הוספה לסל">＋</button></div></div>
+        </div><div class="deal-btns"><button class="deal-btn wa" data-share title="שיתוף המבצע בוואטסאפ" aria-label="שיתוף המבצע בוואטסאפ כתמונה">${WA_ICON}וואטסאפ</button><button class="deal-btn add" data-add title="הוספה לסל" aria-label="הוספה לסל">＋ לסל</button></div></div>
       </article>`).join("") + `<div style="grid-column:1/-1">${pagerHTML(list.length, page)}</div>`;
   };
   $("#dGrid").onclick = (e) => {
@@ -1540,7 +1545,7 @@ function viewFamily(invite = "") {
       <h2>✓ הסל שלכם משותף</h2>
       <p>${state.basket.length ? `${itemsText(state.basket.length)} בסל` : "הסל עדיין ריק"}. כל שינוי מופיע אצל כולם תוך כמה שניות.</p>
       ${family.error ? `<p class="err" role="alert">אין כרגע חיבור לסל המשותף. השינויים נשמרים אצלכם, ויישלחו כשהחיבור יחזור.</p>` : ""}
-      <div class="sb-actions"><button class="btn" id="famInvite">📤 הזמנת בני משפחה</button><a class="btn dark" href="#/shop">🛒 מצב קנייה</a></div>
+      <div class="sb-actions"><button class="btn" id="famInvite">${SHARE_ICON} הזמנת בני משפחה</button><a class="btn dark" href="#/shop">🛒 מצב קנייה</a></div>
       <p class="muted">מי שמקבל את הקישור יכול לראות ולשנות את הסל. שלחו אותו רק לאנשים שאתם מכירים.</p>
       <div class="sb-actions"><button class="ghost-btn" id="famLeave">יציאה מהסל המשותף</button><button class="ghost-btn" id="famDel">מחיקת הרשימה לכולם</button></div>` : `
       <h2>סל אחד, כל הבית</h2>
@@ -1606,7 +1611,7 @@ function viewShop() {
           ${line(b) ? `<span class="si-price">${ils(line(b).total)}${line(b).sale ? " 🔥" : ""}</span>` : shopStore ? `<span class="si-price muted">לא בסניף</span>` : ""}
         </button>`).join("") || `<div class="card empty"><div class="big">🧺</div><h3>הסל ריק</h3></div>`}</div>
       <div class="shop-actions">
-        <button class="btn" id="shopWa">📤 שליחה בוואטסאפ</button>
+        <button class="btn" id="shopWa">${WA_ICON} שליחה בוואטסאפ</button>
         ${shopStore?.avg ? `<button class="btn dark" id="shopFinish">✓ סיימתי את הקנייה</button>` : ""}
         <button class="ghost-btn" id="shopReset">התחלה מחדש</button>
       </div>`;
@@ -2093,7 +2098,7 @@ async function drawAlternatives(el, id) {
           <div class="pc-from">${p.area ? `${p.area.sale ? "🔥 " : ""}ב<b>${esc(p.area.chain)}</b>` : p.cheapChain ? `הכי זול ב<b>${esc(p.cheapChain)}</b>` : ""}</div>
           <div class="pc-price">${ils(priceOf(p))}</div>
           ${u != null ? `<div class="pc-unit">${ils(u)} ${UNIT[p.unit]}</div>` : ""}
-        </div><button class="s-add" data-add title="הוספה לסל" aria-label="הוספה לסל">＋</button></div>
+        </div><button class="s-add labeled" data-add title="הוספה לסל" aria-label="הוספה לסל">＋ לסל</button></div>
       </article>`;
     }).join("")}</div>`;
   el.querySelector(".alt-row").addEventListener("click", (e) => {
