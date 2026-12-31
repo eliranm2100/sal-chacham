@@ -1,14 +1,15 @@
 // מצלם את film.html פריים-פריים עם כרום ומחבר לסרטון. SHOTS="1.5,4" node render.mjs → תמונות בדיקה בלבד
-import { spawn } from "node:child_process";
+import { spawn, execSync } from "node:child_process";
 import { readFileSync, writeFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-const D = dirname(fileURLToPath(import.meta.url)), FPS = 30;
+const D = dirname(fileURLToPath(import.meta.url)), FPS = +(process.env.FPS || 24);
 const tl = JSON.parse(readFileSync(join(D, "timeline.json"), "utf8"));
 const srv = createServer((q, r) => { const f = q.url === "/" ? "film.html" : q.url.slice(1); const p = f === "icon.png" ? join(D, "../../public/icon-512.png") : join(D, f); if (!/^(film.html|icon.png|screens\/\w+\.jpg)$/.test(f)) { r.statusCode = 404; return r.end(); } r.setHeader("Content-Type", { html: "text/html; charset=utf-8", png: "image/png", jpg: "image/jpeg" }[f.split(".").pop()]); r.setHeader("Cache-Control", "max-age=9999"); r.end(readFileSync(p)); }).listen(8123, "127.0.0.1");
 rmSync(join(D, "prof"), { recursive: true, force: true });
-const ch = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", ["--headless=new", "--remote-debugging-port=9333", "--user-data-dir=" + join(D, "prof"), "--hide-scrollbars", "--window-size=1080,1350", "--no-first-run", "about:blank"], { stdio: "ignore" });
+const CHROME = process.env.CHROME || (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : execSync("find ~/workspace/tools/browsers -name chrome-headless-shell -type f | head -1").toString().trim());
+const ch = spawn(CHROME, ["--headless=new", "--no-sandbox", "--disable-gpu", "--ignore-certificate-errors", "--remote-debugging-port=9333", "--user-data-dir=" + join(D, "prof"), "--hide-scrollbars", "--window-size=1080,1350", "--no-first-run", "about:blank"], { stdio: "ignore" });
 let list; for (let i = 0; i < 60 && !list; i++) { await new Promise((r) => setTimeout(r, 300)); list = await fetch("http://127.0.0.1:9333/json").then((r) => r.json()).catch(() => null); }
 const ws = new WebSocket(list.find((x) => x.type === "page").webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
 let n = 0; const wait = new Map(); ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id) { wait.get(m.id)(m); wait.delete(m.id); } };
@@ -20,9 +21,16 @@ console.log("גופן:", await ev(`init(${JSON.stringify(tl)})`));
 const shot = async (t) => { await ev(`seek(${t})`); return Buffer.from((await cmd("Page.captureScreenshot", { format: "jpeg", quality: 93 })).result.data, "base64"); };
 if (process.env.SHOTS) { let i = 0; for (const t of process.env.SHOTS.split(",")) writeFileSync(join(D, `s${String(i++).padStart(2, "0")}.jpg`), await shot(+t)); }
 else {
-  const ff = spawn("ffmpeg", ["-y", "-v", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-r", String(FPS), "-i", "-", "-i", "audio.wav", "-c:v", "libx264", "-preset", "slow", "-crf", "21", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-shortest", "video.mp4"], { cwd: D, stdio: ["pipe", "inherit", "inherit"] });
+  // פריימים לדיסק ואז קידוד: צינור ישיר ל-ffmpeg נתקע בסביבה הזו
+  const { mkdirSync } = await import("node:fs");
+  rmSync(join(D, "frames"), { recursive: true, force: true }); mkdirSync(join(D, "frames"));
   const N = Math.floor(tl.total * FPS);
-  for (let i = 0; i < N; i++) { const b = await shot(i / FPS); if (!ff.stdin.write(b)) await new Promise((r) => ff.stdin.once("drain", r)); if (i % 300 === 0) console.log(i, "/", N); }
-  ff.stdin.end(); await new Promise((r) => ff.on("close", r));
+  for (let i = 0; i < N; i++) { writeFileSync(join(D, "frames", String(i).padStart(5, "0") + ".jpg"), await shot(i / FPS));
+    if (i % 200 === 0) console.log(i, "/", N); }
+  console.log("frames done", N);
+  const ff = spawn("ffmpeg", ["-y", "-v", "error", "-framerate", String(FPS), "-i", "frames/%05d.jpg", "-i", "audio.wav",
+    "-c:v", "libx264", "-preset", "medium", "-crf", "22", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
+    "-movflags", "+faststart", "-shortest", "video.mp4"], { cwd: D, stdio: "inherit" });
+  await new Promise((r) => ff.on("close", r));
 }
 await cmd("Browser.close"); ws.close(); ch.kill(); srv.close(); process.exit(0);

@@ -6,7 +6,7 @@
 //   data/products.json   – אינדקס חיפוש של כל המוצרים
 //   data/buckets.json    – הברקוד הראשון בכל קובץ מחירים
 //   data/p/<n>.json      – מחירים (ומבצעים) של קבוצת מוצרים בכל הסניפים
-import { mkdirSync, rmSync, writeFileSync, readFileSync, cpSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, readFileSync, cpSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openDb } from "./lib/db.mjs";
@@ -31,6 +31,20 @@ const db = openDb();
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, "data", "p"), { recursive: true });
 cpSync(join(HERE, "public"), OUT, { recursive: true });
+// קבצים בינאריים גדולים (סרטון "מי אנחנו" והפוסטר שלו) נשמרים בריפו כטקסט
+// base64 כי כלי ההעלאה לריפו תומכים רק בטקסט ומוגבלים בגודל בקשה: הסרטון
+// בחלקים about.mp4.b64.0/.1/.2 והפוסטר about.jpg.b64. כאן מחברים את החלקים,
+// מפענחים לקבצים האמיתיים בפלט ומסירים את קבצי ה-b64 מהפרסום.
+const b64Parts = new Map();
+for (const f of readdirSync(OUT)) {
+  const m = f.match(/^(.+)\.b64(?:\.(\d+))?$/);
+  if (m) (b64Parts.get(m[1]) || b64Parts.set(m[1], []).get(m[1])).push([+(m[2] ?? 0), f]);
+}
+for (const [name, parts] of b64Parts) {
+  parts.sort((a, b) => a[0] - b[0]);
+  writeFileSync(join(OUT, name), Buffer.from(parts.map(([, f]) => readFileSync(join(OUT, f), "utf8")).join(""), "base64"));
+  for (const [, f] of parts) rmSync(join(OUT, f));
+}
 // מסמן לאפליקציה שהיא רצה במצב סטטי
 // ?v=<גרסה> על כל קובץ קוד, כדי שהדפדפן לא יריץ גרסה ישנה מהמטמון אחרי עדכון
 const V = Date.now().toString(36);
