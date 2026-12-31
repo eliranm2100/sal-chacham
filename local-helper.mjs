@@ -25,7 +25,16 @@ const list = (v) => (v || "").split(",").map((x) => x.trim()).filter(Boolean);
 // לפי שם הרשת או שם הפורטל באנגלית (למשל superpharm)
 const hit = (s, v) => list(v).some((x) => x === s.name || x === s.portal || x === s.type);
 const names = SOURCES.filter((s) => LOCAL_NAMES.includes(s.name) && (!process.env.LOCAL_CHAINS || hit(s, process.env.LOCAL_CHAINS)) && !hit(s, process.env.LOCAL_SKIP)).map((s) => s.name);
-await runIngest({ only: names });
+// כל רשת בתהליך נפרד: במכונה חלשה (Oracle בירושלים, 500MB זיכרון) זה מבטיח שהזיכרון משתחרר
+// במלואו בין רשת לרשת, ולא מצטבר באותו תהליך עד שהוא נתקע בהחלפה לדיסק. INGEST_SEPARATE=0 מבטל את זה
+const ingestOne = join(fileURLToPath(new URL(".", import.meta.url)), "tools", "ingest-chain.mjs");
+if (process.env.INGEST_SEPARATE === "0") { await runIngest({ only: names }); }
+else for (const name of names) {
+  console.log(`--- ${name} ---`);
+  try {
+    execFileSync(process.execPath, ["--no-warnings", `--max-old-space-size=${process.env.CHAIN_MEM_MB || 320}`, ingestOne, name], { stdio: "inherit" });
+  } catch (e) { console.log(`✗ ${name}: נכשל (${e.status ?? e.message})`); }
+}
 const file = exportLocal(names, process.env.LOCAL_FILE || "local-chains");
 const gh = (...args) => execFileSync("gh", args, { stdio: ["ignore", "pipe", "pipe"] }).toString();
 try { gh("release", "view", TAG, "-R", REPO); } catch {
