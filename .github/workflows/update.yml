@@ -64,7 +64,8 @@ jobs:
           r=$(HOME_STALE_HOURS=16 node --no-warnings tools/home-check.mjs)
           echo "$r"
           title="⚠️ המכונה בישראל לא מעדכנת מחירים"
-          open=$(gh issue list -R "$REPO" --state open --search "in:title לא מעדכן" --json number -q '.[0].number')
+          # לא --search: לאינדקס החיפוש של GitHub יש עיכוב, וזה פתח כמה התראות כפולות באותה שעה
+          open=$(gh issue list -R "$REPO" --state open --json number,title -q "[.[]|select(.title==\"$title\")][0].number")
           case "$r" in
             stale*)
               set -- $r; hours=$2; shift 2
