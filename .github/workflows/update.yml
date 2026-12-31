@@ -196,6 +196,16 @@ jobs:
         run: gh cache list -R ${{ github.repository }} -k sal-db- -L 100 --json id,createdAt -q 'sort_by(.createdAt) | reverse | .[4:] | .[].id' | xargs -r -n1 gh cache delete -R ${{ github.repository }} || true
         env:
           GH_TOKEN: ${{ github.token }}
+      # התזמון של GitHub מדלג לפעמים על ריצות: השרשרת מפעילה בעצמה את דוח המצב, השרת בירושלים וסופר פארם בזמנם
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/dispatch-due.mjs
+          sparse-checkout-cone-mode: false
+      - name: הפעלת תהליכים שהגיע זמנם
+        continue-on-error: true
+        run: node tools/dispatch-due.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: הפעלת העדכון הבא
         run: gh workflow run update.yml -R ${{ github.repository }}
         env:
