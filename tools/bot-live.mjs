@@ -90,7 +90,8 @@ async function handle(m) {
   if (!m?.text || m.chat?.type !== "private") return;
   const chat = String(m.chat.id), text = m.text.trim(), subs = chats[chat] || {};
   // דוח מצב: רק לבעל האתר. לכל השאר זו הודעה רגילה
-  if (ADMIN && chat === String(ADMIN) && /^\/?(סטטוס|status)\b/i.test(text)) {
+  // (\b לא עובד עם אותיות עבריות, ולכן בודקים רווח או סוף הודעה)
+  if (ADMIN && chat === String(ADMIN) && /^\/?(סטטוס|status)(\s|$)/i.test(text)) {
     execFile(process.execPath, ["--no-warnings", join(HERE, "status-report.mjs")], { env: { ...process.env } }, (e) => e && log("דוח מצב:", e.message));
     return;
   }
