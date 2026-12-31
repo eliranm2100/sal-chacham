@@ -42,6 +42,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           MIN_FREE_GB: "0"
-          # סופר פארם חוסם גם את Oracle וגם את הענן של גיטהאב (דף בדיקת רובוטים), ולכן נשאב רק מהמחשב הביתי
+          # סופר פארם חוסם גם את Oracle וגם את הענן של גיטהאב: הנתונים שלו מגיעים מהמאגר הפתוח (superpharm.yml)
           LOCAL_SKIP: superpharm
-          NODE_OPTIONS: --max-old-space-size=1536
+          # המכונה החינמית: 500MB זיכרון. קובץ אחד בכל פעם ומטמון קטן, כדי לא להיתקע בהחלפה לדיסק
+          INGEST_PARALLEL: "1"
+          DB_CACHE_MB: "24"
+          NODE_OPTIONS: --max-old-space-size=320
+          CHAIN_IMAGES_PER_RUN: "1500"
