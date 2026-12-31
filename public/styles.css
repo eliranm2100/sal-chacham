@@ -399,9 +399,13 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 16px 80px; min-height: 100v
 .ctag {
   --c: hsl(var(--h, 150) 62% 40%); --cs: hsl(var(--h, 150) 70% 94%);
   display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; padding-inline: 4px 10px; border-radius: 999px;
-  background: var(--cs); color: var(--c); font-weight: 700; font-size: calc(14px * var(--fs)); white-space: nowrap; max-width: 100%;
+  background: var(--cs); color: var(--c); font-weight: 700; font-size: calc(14px * var(--fs)); max-width: 100%; min-width: 0;
 }
-.ctag > span { overflow: hidden; text-overflow: ellipsis; }
+/* שם הרשת תמיד מוצג במלואו: אם אין מקום בשורה אחת הוא יורד לשורה שנייה, בלי "…" */
+.ctag > span { min-width: 0; line-height: 1.15; overflow-wrap: break-word; }
+/* בצ'יפי סינון (שורה שגוללת הצידה) השם נשאר בשורה אחת והצ'יפ מתרחב לפיו */
+.chip .ctag { white-space: nowrap; }
+.chip .ctag > span { overflow-wrap: normal; }
 .ctag i {
   font-style: normal; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex: none;
   background: var(--c); color: #fff; font-size: calc(11px * var(--fs)); font-weight: 800; letter-spacing: -.5px;
@@ -464,17 +468,19 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 16px 80px; min-height: 100v
 .scope { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 18px 0 0; color: var(--muted); font-size: calc(15px * var(--fs)); }
 .scope .chip { box-shadow: none; font-size: calc(14px * var(--fs)); padding: 6px 12px; }
 
-.cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); gap: 10px; }
 .ccard {
-  text-align: start; padding: 14px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); display: grid; gap: 6px;
+  text-align: start; padding: 14px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); display: grid; gap: 6px; align-content: start;
   animation: fadeUp .45s var(--ease) both; animation-delay: calc(var(--i, 0) * 35ms); transition: transform .2s var(--ease), border-color .2s, box-shadow .2s;
 }
 .ccard:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
 .ccard.win { border: 2px solid var(--brand); background: linear-gradient(160deg, var(--surface), var(--brand-soft)); }
 .ccard.sel { outline: 3px solid var(--brand-2); outline-offset: 2px; }
-.cc-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
-.cc-head > .ctag { min-width: 0; flex-shrink: 1; }
-.cc-head > .ctag > span { white-space: nowrap; }
+/* כותרת הכרטיס: שם הרשת מקבל את כל הרוחב שנשאר, ויורד לשורה שנייה במקום להיחתך.
+   ההפרש/הכתר נשארים בצד, בשורה אחת. */
+.cc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; min-width: 0; }
+.cc-head > .ctag { min-width: 0; flex: 0 1 auto; border-radius: 18px; }
+.cc-head > .crown, .cc-head > .cc-diff { flex: none; padding-top: 5px; }
 .crown { font-size: calc(12px * var(--fs)); font-weight: 700; color: var(--brand); white-space: nowrap; }
 .cc-diff { font-size: calc(12px * var(--fs)); font-weight: 600; color: var(--accent); white-space: nowrap; }
 .cc-price { font-size: calc(24px * var(--fs)); font-weight: 800; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
@@ -500,9 +506,19 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 16px 80px; min-height: 100v
   .pc-price { font-size: calc(20px * var(--fs)); }
   .pc-chains .ctag.sm:nth-child(n+3):not(.more) { display: none; }
   .cgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ccard { padding: 12px; }
+  /* בטלפון הכרטיס צר: שם הרשת קטן מעט, כדי שייכנס במלואו בלי להיחתך */
+  .cc-head > .ctag { font-size: calc(13px * var(--fs)); gap: 5px; padding-inline: 3px 8px; }
+  .cc-head > .ctag i { width: 20px; height: 20px; }
   .cc-price { font-size: calc(20px * var(--fs)); }
   .res-bar { grid-template-columns: minmax(0, 1fr); }
   .sort { align-self: flex-start; }
+}
+/* טלפון צר במיוחד: ההפרש יורד מתחת לשם, כדי שהשם יקבל את כל רוחב הכרטיס */
+@media (max-width: 380px) {
+  .cc-head { flex-direction: column; align-items: flex-start; }
+  .cc-head > .ctag { flex: none; max-width: 100%; }
+  .cc-head > .crown, .cc-head > .cc-diff { padding-top: 0; }
 }
 
 /* ---------- categories ---------- */
