@@ -617,7 +617,7 @@ function renderDrawer() {
   }
   body.innerHTML = state.basket.map((b, i) => `
     <div class="b-item" style="--i:${i}" data-id="${esc(b.id)}">
-      ${img(b.image, "s-img", b.name)}
+      ${img(b.image, "s-img", b.name, b.cat)}
       <div><div class="b-name">${esc(b.name)}</div><div class="s-sub">${esc(b.manufacturer || "")}</div></div>
       <div class="b-ctrl">
         <div class="stepper sm"><button data-act="inc">＋</button><span>${b.kg ? qtyTxt(b) : b.qty}</span><button data-act="dec">−</button></div>
@@ -670,7 +670,7 @@ function setupSearch() {
     if (!items.length) { box.innerHTML = `<div class="s-empty">לא מצאנו מוצרים עבור "${esc(term)}" 🤔<br><small>נסו מילה אחרת, שם מותג או ברקוד</small></div>`; box.classList.add("open"); return; }
     box.innerHTML = items.map((p, i) => `
       <div class="s-item ${i === active ? "active" : ""}" data-i="${i}" style="--i:${i % 12}" role="button" tabindex="-1">
-        ${img(p.image, "s-img", p.name)}
+        ${img(p.image, "s-img", p.name, p.cat)}
         <div class="s-main">
           <div class="s-name">${esc(p.name)}</div>
           <div class="s-sub">${esc([p.size, p.manufacturer].filter(Boolean).join(" · ") || p.barcode)}</div>
@@ -761,7 +761,7 @@ async function homeMore(el) {
 const productCard = (p, i) => `
   <article class="pcard" data-id="${esc(p.id)}" style="--i:${Math.min(i, 16)}">
     <div class="pc-top">
-      ${img(p.image, "pc-img", p.name)}
+      ${img(p.image, "pc-img", p.name, p.cat)}
       ${p.size ? `<span class="pc-size">${esc(p.size)}</span>` : ""}
     </div>
     <h3 class="pc-name">${esc(p.name)}</h3>
@@ -866,7 +866,7 @@ async function viewProduct(id) {
     <a class="back" href="#/" id="backBtn">→ חזרה</a>
     <div style="margin-bottom:18px">${searchHTML(false)}</div>
     <div class="card p-head fade-up">
-      <div class="p-imgwrap">${img(m.image, "p-img", m.name)}</div>
+      <div class="p-imgwrap">${img(m.image, "p-img", m.name, m.cat)}</div>
       <div class="p-info">
         <div class="p-tags" id="pTags"></div>
         <h1 class="p-title">${esc(m.name) || `<span class="sk" style="display:inline-block;width:60%;height:28px"></span>`}</h1>
@@ -912,7 +912,7 @@ async function viewProduct(id) {
   const prod = { ...data, ...Object.fromEntries(Object.entries(m).filter(([, v]) => v !== "" && v != null)), id, stores: m.stores ?? data.stores?.length };
   delete prod.names;
   if (!m.name && data.name) $(".p-title").textContent = data.name;
-  if (!m.image && (data.image || (!m.name && data.name))) $(".p-imgwrap").innerHTML = img(data.image, "p-img", data.name); // תמונה, או אייקון לפי סוג המוצר כשהשם הגיע רק עכשיו
+  if (!m.image && (data.image || (!m.name && data.name))) $(".p-imgwrap").innerHTML = img(data.image, "p-img", data.name, data.cat); // תמונה, או אייקון לפי סוג המוצר כשהשם הגיע רק עכשיו
   remember(prod);
 
   const nChains = new Set(data.stores.map((s) => s.chain)).size;
@@ -1735,7 +1735,7 @@ function viewShop() {
       <div class="shop-list">${items.map((b) => `
         <button class="shop-item ${done[b.id] ? "done" : ""}" data-id="${esc(b.id)}">
           <span class="tick">${done[b.id] ? "✓" : ""}</span>
-          ${img(b.image, "s-img", b.name)}
+          ${img(b.image, "s-img", b.name, b.cat)}
           <span class="si-name">${line(b)?.sub ? `🔁 ${esc(line(b).sub.name)}<small class="si-sub">במקום: ${esc(b.name)}</small>` : esc(b.name)}${showQty(b) ? ` <b>${qtyTxt(b)}</b>` : ""}</span>
           ${line(b) ? `<span class="si-price">${ils(line(b).total)}${line(b).sale ? " 🔥" : ""}</span>` : shopStore ? `<span class="si-price muted">לא בסניף</span>` : ""}
         </button>`).join("") || `<div class="card empty"><div class="big">🧺</div><h3>הסל ריק</h3></div>`}</div>
@@ -1800,7 +1800,7 @@ function showAlertsPopup(list) {
     <h2>יש חדשות על מוצרים שאתם עוקבים אחריהם!</h2>
     <div class="alert-list">${list.map((a) => `
       <a class="alert-item" href="#/p/${esc(a.id)}">
-        ${img(a.f.image, "s-img", a.f.name)}
+        ${img(a.f.image, "s-img", a.f.name, a.f.cat)}
         <span class="ai-main"><b>${esc(a.f.name)}</b>
           <span class="${a.type === "sale" ? "ai-sale" : "ai-drop"}">${a.type === "sale" ? "🔥 במבצע" : "⬇ המחיר ירד"}: <b>${ils(a.now)}</b> במקום ${ils(a.was)}</span></span>
         <span class="ai-save">-${Math.round((1 - a.now / a.was) * 100)}%</span>
@@ -1938,7 +1938,7 @@ async function identifyPhoto(file, box, onBarcode, closeAll) {
       <label class="muted" for="ocrText">זיהינו את המילים (אפשר לתקן וללחוץ Enter):</label>
       <div class="field" style="margin:6px 0"><input id="ocrText" value="${esc(q)}"></div>
       ${hits.length ? `<p class="muted" style="margin:6px 0">איזה מהמוצרים האלה צילמתם?</p><div class="alert-list">${hits.map((p) => `
-        <a class="alert-item" href="#/p/${esc(p.id)}" data-pick="${esc(p.id)}">${img(p.image, "s-img", p.name)}
+        <a class="alert-item" href="#/p/${esc(p.id)}" data-pick="${esc(p.id)}">${img(p.image, "s-img", p.name, p.cat)}
           <span class="ai-main"><b>${esc(p.name)}</b><span class="ai-drop">${esc([p.size, p.manufacturer].filter(Boolean).join(" · "))} · החל מ-<b>${ils(p.priceMin)}</b></span></span></a>`).join("")}</div>`
         : `<p class="muted">לא מצאנו מוצר מתאים. נסו לתקן את המילים למעלה (למשל רק שם המותג והמוצר), או לצלם שוב מקרוב.</p>`}`;
     box.querySelector("#ocrText").addEventListener("keydown", (e) => { if (e.key === "Enter") show(e.target.value); });
@@ -2135,7 +2135,7 @@ function voiceAdd() {
     for (const c of chunks) { const r = (await ask({ op: "search", term: await toHebrew(c), limit: 1 }).catch(() => []))[0]; if (r) found.push({ said: c, p: fromRow(r) }); }
     if (!found.length) { out.innerHTML = `<p>שמענו: <b>${esc(text)}</b></p><p class="muted">לא מצאנו מוצרים מתאימים. נסו שוב.</p>`; return; }
     out.innerHTML = `<p>שמענו: <b>${esc(text)}</b></p><div class="alert-list">${found.map((f, i) => `
-      <label class="alert-item voice-item"><input type="checkbox" checked data-v="${i}">${img(f.p.image, "s-img", f.p.name)}
+      <label class="alert-item voice-item"><input type="checkbox" checked data-v="${i}">${img(f.p.image, "s-img", f.p.name, f.p.cat)}
         <span class="ai-main"><b>${esc(f.p.name)}</b><span class="ai-drop">"${esc(f.said)}" · החל מ-<b>${ils(f.p.priceMin)}</b></span></span></label>`).join("")}</div>
       <button type="button" class="btn block" id="voiceAddAll">🧺 הוספה לסל</button>`;
     out.querySelector("#voiceAddAll").onclick = () => {
@@ -2215,7 +2215,7 @@ async function drawAlternatives(el, id) {
   const priceOf = (p) => (p.area ? p.area.u : p.priceMin);
   const mineUnit = me.per ? (state.loc ? null : myBest / me.per) : null;
   list.sort((a, b) => (perU(priceOf(a), a) ?? 1e9) - (perU(priceOf(b), b) ?? 1e9) || priceOf(a) - priceOf(b));
-  const IMG_ALT = (p) => img(p.image, "pc-img", p.name);
+  const IMG_ALT = (p) => img(p.image, "pc-img", p.name, p.cat);
   el.innerHTML = `<h2 class="section-title">💡 מוצרים דומים <span class="count">· ${state.loc ? `המחירים ${inArea("בכל הארץ")}` : "המחיר הזול בארץ"}</span></h2>
     <div class="alt-row">${list.slice(0, 8).map((p, i) => {
       const u = perU(priceOf(p), p), cheaper = u != null && me.per && u < (myBest / me.per) * 0.95;
