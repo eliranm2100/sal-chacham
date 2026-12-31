@@ -232,6 +232,7 @@ function langOffer() {
 }
 function setupA11y() {
   const btn = $("#a11yBtn"), panel = $("#a11yPanel");
+
   const draw = () => {
     panel.innerHTML = `<h3>נגישות</h3>${A11Y.map(([k, t]) => `<button type="button" class="chip ${a11y[k] ? "on" : ""}" data-a="${k}" aria-pressed="${!!a11y[k]}">${t}</button>`).join("")}
       <button type="button" class="ghost-btn" data-a="reset">איפוס</button><a href="#/access" class="ghost-btn">הצהרת נגישות</a>`;
@@ -1404,7 +1405,12 @@ async function viewDeals() {
   app.innerHTML = `
     <div class="res-head fade-up" style="margin-top:24px"><h1>🔥 המציאות ${inArea("בכל הארץ")}</h1><span class="count" id="dCount"></span></div>
     <p class="muted" style="margin:0 0 12px">המבצעים עם ההנחה הגדולה ביותר, לפי קבצי המבצעים הרשמיים של הרשתות. מתעדכן כמה פעמים ביום. <button class="badge green" id="dLoc">📍 ${state.loc ? "שינוי אזור" : "בחירת אזור"}</button></p>
-    <div class="res-bar"><div class="filters" id="dChains"></div>
+    <div class="d-mode" role="tablist" aria-label="מצב תצוגת מבצעים">
+      <button type="button" role="tab" data-mode="swipe" aria-selected="false">🃏 החלקה</button>
+      <button type="button" role="tab" data-mode="grid" aria-selected="false">▦ כל המבצעים</button>
+    </div>
+    <div id="dSwipe" hidden></div>
+    <div class="res-bar" id="dBar"><div class="filters" id="dChains"></div>
       <div class="sort" id="dSort"><button class="on" data-s="pct">הנחה הכי גדולה</button><button data-s="save">חיסכון בשקלים</button>${state.loc?.radius ? `<button data-s="km">הכי קרוב</button>` : ""}</div></div>
     <div class="pgrid" id="dGrid">${Array.from({ length: 8 }, () => `<div class="pcard sk" style="height:300px"></div>`).join("")}</div>`;
   $("#dLoc").addEventListener("click", () => openLoc());
@@ -1430,11 +1436,133 @@ async function viewDeals() {
     if (!best.has(bc) || best.get(bc).pct < pct) best.set(bc, d);
   }
   let items = [...best.values()], chain = "", sort = "pct", page = 0;
-  if (!items.length) { $("#dGrid").outerHTML = `<div class="card empty"><div class="big">🔍</div><h3>לא מצאנו מבצעים חזקים באזור הזה כרגע</h3><p>נסו רדיוס גדול יותר או "כל הארץ".</p></div>`; return; }
+  if (!items.length) { document.querySelector(".d-mode")?.remove(); $("#dSwipe")?.remove(); $("#dGrid").outerHTML = `<div class="card empty"><div class="big">🔍</div><h3>לא מצאנו מבצעים חזקים באזור הזה כרגע</h3><p>נסו רדיוס גדול יותר או "כל הארץ".</p></div>`; return; }
   const counts = new Map(); for (const d of items) counts.set(d.chain, (counts.get(d.chain) || 0) + 1);
   collapseChips($("#dChains"), [`<button class="chip on" data-c="">כל הרשתות</button>`, ...[...counts].sort((a, b) => b[1] - a[1]).map(([c, n]) => `<button class="chip" data-c="${esc(c)}">${chainTag(c, "xs")} <small>${n}</small></button>`)].join(""));
   const IMG = "https://images.openfoodfacts.org/images/products/";
   const dealImg = (d) => { const u = d.info[1]; return !u ? "" : u === "rl" ? `https://img.rami-levy.co.il/product/${d.bc}/small.jpg` : u.startsWith("http") ? u : IMG + u; };
+  // ---------- מצב החלקה: ערימת המציאות, ימינה לסל, שמאלה לדלג ----------
+  const today = new Date().toLocaleDateString("en-CA");
+  let seen = load("dealsSeen", null);
+  if (!seen || seen.d !== today) seen = { d: today, ids: [] };
+  const markSeen = (bc, on = true) => { seen.ids = on ? [...new Set([...seen.ids, bc])] : seen.ids.filter((x) => x !== bc); save("dealsSeen", seen); };
+  let mode = location.hash.includes("mode=swipe") ? "swipe" : load("dealsMode", null) || (matchMedia("(max-width: 720px)").matches ? "swipe" : "grid");
+  let deck = [], deckIdx = 0, deckHist = [], deckBusy = false;
+  const sortedDeals = () => items.filter((d) => !chain || d.chain === chain)
+    .sort(sort === "save" ? (a, b) => (b.reg - b.sale) - (a.reg - a.sale) : sort === "km" ? (a, b) => (a.km ?? 99) - (b.km ?? 99) || b.pct - a.pct : (a, b) => b.pct - a.pct);
+  const buildDeck = () => { deck = sortedDeals().filter((d) => !seen.ids.includes(d.bc)).slice(0, 20); deckIdx = 0; deckHist = []; };
+  const swipeCard = (d, top, depth) => `
+    <article class="sw-card${top ? " sw-top" : ""}" style="--depth:${depth}" ${top ? `tabindex="0" aria-label="${esc(d.info[0])}, הנחה ${Math.round(d.pct * 100)} אחוז. החלקה ימינה להוספה לסל, שמאלה לדילוג"` : `aria-hidden="true"`}>
+      <div class="sw-img">${img(dealImg(d), "sw-pic", d.info[0])}<span class="deal-pct sw-pct">-${Math.round(d.pct * 100)}%</span>${d.info[2] ? `<span class="pc-size">${esc(d.info[2])}</span>` : ""}</div>
+      ${top ? `<span class="sw-stamp add">לסל!</span><span class="sw-stamp skip">דלג</span>` : ""}
+      <div class="sw-body">
+        <h3>${esc(d.info[0])}</h3>
+        <div class="sw-price"><strong>${ils(d.sale)}</strong> <span>במקום <s>${ils(d.reg)}</s> · חוסכים ${ils(d.reg - d.sale)}${d.minQty > 1 ? " ליחידה" : ""}</span></div>
+        <div class="pc-chains">${chainTag(d.chain, "sm")}${d.km != null && d.km > 0.3 ? `<span class="r-km">📍 ${d.km.toFixed(d.km < 10 ? 1 : 0)} ק"מ</span>` : ""}</div>
+        <div class="pc-sub">${d.n > 1 ? `<b>ב-${d.n} סניפים</b>, למשל ` : ""}${esc(d.store)}${d.city ? ` · ${esc(d.city)}` : ""}</div>
+        <div class="pc-unit">${d.minQty > 1 ? `בקנייה של ${d.minQty} יחידות` : "ליחידה"}${d.club ? " · לחברי מועדון" : ""}${d.until ? ` · עד ${esc(d.until)}` : ""}</div>
+        ${d.cond ? `<div class="pc-cond">מותנה בקנייה מעל ${ils(d.cond)}</div>` : ""}
+      </div>
+    </article>`;
+  const renderSwipe = () => {
+    const box = $("#dSwipe"); if (!box) return;
+    const added = deckHist.filter((h) => h.dir > 0);
+    const saved = added.reduce((sum, h) => sum + (h.d.reg - h.d.sale) * h.qty, 0);
+    if (deckIdx >= deck.length) {
+      box.innerHTML = `<div class="sw-end card">
+        <div class="sw-end-emoji" aria-hidden="true">${added.length ? "🎉" : "🛒"}</div>
+        <h2>${added.length ? `הוספת ${added.length} מציאות לסל` : "עברת על כל המציאות של היום"}</h2>
+        <p>${added.length ? `חסכת <b>${ils(saved)}</b> מול המחיר הרגיל. עכשיו בואו נראה באיזה סופר הסל כולו הכי זול.` : "לא הוספת כלום הפעם, וזה בסדר גמור. אפשר לראות את כל המבצעים בגריד, או לחזור מחר למציאות חדשות."}</p>
+        <div class="sw-end-btns">
+          ${added.length ? `<a class="btn" href="#/basket">להשוואת הסל שלי ←</a>` : ""}
+          <button type="button" class="ghost-btn" id="swAll">לכל המבצעים</button>
+          <button type="button" class="ghost-btn" id="swAgain">לעבור שוב על המציאות</button>
+        </div></div>`;
+      $("#swAll").onclick = () => setMode("grid");
+      $("#swAgain").onclick = () => { seen = { d: today, ids: [] }; save("dealsSeen", seen); buildDeck(); renderSwipe(); };
+      return;
+    }
+    const d = deck[deckIdx];
+    box.innerHTML = `
+      <p class="sw-hint">החליקו <b>ימינה</b> כדי להוסיף לסל, <b>שמאלה</b> כדי לדלג</p>
+      <div class="sw-prog" role="progressbar" aria-valuemin="1" aria-valuemax="${deck.length}" aria-valuenow="${deckIdx + 1}" aria-label="מציאה ${deckIdx + 1} מתוך ${deck.length}"><i style="width:${((deckIdx + 1) / deck.length) * 100}%"></i></div>
+      <div class="sw-count">${deckIdx + 1} מתוך ${deck.length}</div>
+      <div class="sw-deck">${deck.slice(deckIdx, deckIdx + 3).map((x, i) => swipeCard(x, i === 0, i)).reverse().join("")}</div>
+      <div class="sw-actions">
+        <button type="button" class="sw-btn skip" id="swSkip" aria-label="דילוג על ${esc(d.info[0])}">✕<small>דלג</small></button>
+        <button type="button" class="sw-btn undo" id="swUndo" aria-label="החזרת ההחלטה הקודמת" ${deckHist.length ? "" : "disabled"}>↩<small>החזרה</small></button>
+        <button type="button" class="sw-btn add" id="swAdd" aria-label="הוספת ${esc(d.info[0])} לסל">＋<small>לסל</small></button>
+      </div>`;
+    $("#swSkip").onclick = () => decide(-1);
+    $("#swAdd").onclick = () => decide(1);
+    $("#swUndo").onclick = undoSwipe;
+    const card = box.querySelector(".sw-top");
+    let drag = null;
+    card.addEventListener("pointerdown", (e) => { if (deckBusy) return; drag = { x: e.clientX, y: e.clientY, dx: 0 }; card.setPointerCapture(e.pointerId); card.classList.add("dragging"); });
+    card.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      drag.dx = e.clientX - drag.x;
+      const dy = (e.clientY - drag.y) * 0.25, k = Math.min(1, Math.abs(drag.dx) / 110);
+      card.style.transform = `translate(${drag.dx}px, ${dy}px) rotate(${drag.dx / 18}deg)`;
+      card.querySelector(".sw-stamp.add").style.opacity = drag.dx > 0 ? k : 0;
+      card.querySelector(".sw-stamp.skip").style.opacity = drag.dx < 0 ? k : 0;
+    });
+    const release = () => {
+      if (!drag) return;
+      const dx = drag.dx; drag = null; card.classList.remove("dragging");
+      if (Math.abs(dx) > 90) decide(dx > 0 ? 1 : -1, card);
+      else { card.style.transform = ""; card.querySelectorAll(".sw-stamp").forEach((el) => el.style.opacity = 0); }
+    };
+    card.addEventListener("pointerup", release);
+    card.addEventListener("pointercancel", release);
+  };
+  const decide = (dir, cardEl) => {
+    if (deckBusy || deckIdx >= deck.length) return;
+    deckBusy = true;
+    const d = deck[deckIdx], qty = Math.max(1, d.minQty);
+    const card = cardEl || $("#dSwipe .sw-top");
+    const finish = () => {
+      if (dir > 0) {
+        const p = state.meta[d.bc] || { id: d.bc, barcode: d.bc, name: d.info[0], image: dealImg(d), size: d.info[2] };
+        if (!state.meta[d.bc]) state.meta[d.bc] = p;
+        addToBasket(p, qty);
+      }
+      deckHist.push({ d, dir, qty });
+      markSeen(d.bc);
+      deckIdx++; deckBusy = false;
+      renderSwipe();
+    };
+    if (card && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      card.classList.add("leaving");
+      card.style.transform = `translate(${dir * (innerWidth * 0.7 + 160)}px, -30px) rotate(${dir * 18}deg)`;
+      setTimeout(finish, 260);
+    } else finish();
+  };
+  const undoSwipe = () => {
+    const h = deckHist.pop(); if (!h || deckBusy) return;
+    if (h.dir > 0) {
+      const it = state.basket.find((b) => b.id === h.d.bc);
+      if (it) { it.qty -= h.qty; if (it.qty <= 0) state.basket = state.basket.filter((b) => b.id !== h.d.bc); save("basket", state.basket); renderCartCount(); renderDrawer(); }
+      toast("ההוספה בוטלה");
+    }
+    markSeen(h.d.bc, false);
+    deckIdx = Math.max(0, deckIdx - 1);
+    renderSwipe();
+  };
+  const setMode = (m) => {
+    mode = m; save("dealsMode", m);
+    document.querySelectorAll(".d-mode button").forEach((b) => { const on = b.dataset.mode === m; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+    $("#dSwipe").hidden = m !== "swipe";
+    $("#dGrid").hidden = m === "swipe";
+    $("#dBar").hidden = m === "swipe";
+    if (m === "swipe") { buildDeck(); renderSwipe(); }
+  };
+  document.querySelector(".d-mode").onclick = (e) => { const b = e.target.closest("[data-mode]"); if (b) setMode(b.dataset.mode); };
+  addEventListener("keydown", (e) => {
+    if (mode !== "swipe" || !location.hash.startsWith("#/deals") || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) return;
+    if (e.key === "ArrowRight") decide(1);
+    else if (e.key === "ArrowLeft") decide(-1);
+  });
   const draw = () => {
     const list = items.filter((d) => !chain || d.chain === chain);
     list.sort(sort === "save" ? (a, b) => (b.reg - b.sale) - (a.reg - a.sale) : sort === "km" ? (a, b) => (a.km ?? 99) - (b.km ?? 99) || b.pct - a.pct : (a, b) => b.pct - a.pct);
@@ -1478,9 +1606,10 @@ async function viewDeals() {
     if (!state.meta[d.bc]) state.meta[d.bc] = p;
     location.hash = "#/p/" + encodeURIComponent(d.bc);
   };
-  $("#dChains").onclick = (e) => { const b = e.target.closest("[data-c]"); if (!b) return; chain = b.dataset.c; page = 0; $("#dChains").querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === b)); draw(); };
-  $("#dSort").onclick = (e) => { const b = e.target.closest("[data-s]"); if (!b) return; sort = b.dataset.s; page = 0; $("#dSort").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); draw(); };
+  $("#dChains").onclick = (e) => { const b = e.target.closest("[data-c]"); if (!b) return; chain = b.dataset.c; page = 0; $("#dChains").querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === b)); draw(); if (mode === "swipe") { buildDeck(); renderSwipe(); } };
+  $("#dSort").onclick = (e) => { const b = e.target.closest("[data-s]"); if (!b) return; sort = b.dataset.s; page = 0; $("#dSort").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); draw(); if (mode === "swipe") { buildDeck(); renderSwipe(); } };
   draw();
+  setMode(mode);
 }
 
 // ---------- WhatsApp: רשימת הקניות כטקסט מסודר ----------
