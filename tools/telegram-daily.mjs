@@ -18,7 +18,9 @@ const { TELEGRAM_BOT_TOKEN: TOKEN, TELEGRAM_CHAT_ID: CHAT, DRY } = process.env;
 const now = new Date();
 const today = now.toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" });
 const hour = +now.toLocaleString("en-US", { timeZone: "Asia/Jerusalem", hour: "numeric", hour12: false });
-const last = existsSync(LAST) ? readFileSync(LAST, "utf8").trim() : "";
+const lastRaw = existsSync(LAST) ? readFileSync(LAST, "utf8").trim() : "";
+const [last = "", lastDeals = ""] = lastRaw.split("\n");
+const yesterday = new Map(lastDeals.split(",").filter(Boolean).map((x) => x.split(":")));
 // דף השיתוף לוואטסאפ (dist/share) נבנה בכל ריצה. לטלגרם שולחים רק פעם ביום
 // פעם ביום בבוקר: מ-8:00 (אם משהו התעכב, עד 12:00 ולא אחר כך). אם לא ידוע מתי נשלחה ההודעה האחרונה, לא שולחים
 const skip = DRY ? "" : !TOKEN || !CHAT ? "אין הגדרות טלגרם" : hour < 8 || hour >= 12 ? `עכשיו ${hour}:00 בישראל: שולחים רק בבוקר, בין 8:00 ל-12:00`
@@ -38,11 +40,13 @@ const nis = (n) => `${(+n).toFixed(2)} ₪`;
 
 // מבצעים פתוחים לכולם (בלי מועדון ובלי תנאי) שתקפים בהרבה סניפים, מגוונים: עד 2 לכל רשת ולא אותו מוצר בכמה טעמים
 const MIN_STORES = 20;
-const picked = [], cards = [], wa = [], perChain = new Map(), seen = new Set(), shown = [];
+function pick(skipYesterday) {
+const picked = [], cards = [], wa = [], chosen = [], perChain = new Map(), seen = new Set(), shown = [];
 const wordsOf = (name) => new Set(name.replace(/[^א-תa-zA-Z ]/g, " ").split(/\s+/).filter((w) => w.length > 2 && !/^(גרם|ליטר|יחידות|מארז)$/.test(w)));
 for (const d of deals.c["*"] || []) {
   const [bc, sid, price, sale, qty, club, until, cond, n = 1] = d;
   if (club || cond || n < MIN_STORES) continue;
+  if (skipYesterday && yesterday.get(String(bc)) === String(sale)) continue;
   if (CATEGORIES[categoryOf(deals.p[bc]?.[0])]?.[0] === "יין ואלכוהול") continue; // לא מפרסמים אלכוהול בערוץ
   if (sale > (lowest.get(String(bc)) ?? price) * 0.9) continue;
   const p = deals.p[bc], s = storeOf.get(sid);
@@ -55,17 +59,28 @@ for (const d of deals.c["*"] || []) {
   shown.push({ sale, ws });
   seen.add(key); perChain.set(chain, (perChain.get(chain) || 0) + 1);
   const url = existsSync(join(HERE, "dist", "prices", "p", `${bc}.html`)) ? `${SITE}prices/p/${bc}.html` : `${SITE}#/p/${bc}`;
-  picked.push(`• <a href="${url}">${esc(p[0])}</a>\n   <b>${nis(sale)}</b> במקום ${nis(price)} (−${Math.round((1 - sale / price) * 100)}%)${qty > 1 ? ` בקניית ${qty}` : ""} · ${esc(chain)}, ב-${n} סניפים${until ? ` · עד ${until}` : ""}`);
-  wa.push(`• ${p[0]}
-   *${nis(sale)}* במקום ${nis(price)} (−${Math.round((1 - sale / price) * 100)}%)${qty > 1 ? ` בקניית ${qty}` : ""} · ${chain}${until ? ` · עד ${until}` : ""}`);
-  cards.push({ name: p[0], img: imgUrl(bc, lowestImg.get(String(bc))), sale, price, qty, chain, n });
-  if (picked.length >= 10) break;
+  const save = price - sale, pct = Math.round((1 - sale / price) * 100);
+  chosen.push({ bc: String(bc), name: p[0], url, sale, price, save, pct, qty, chain, n, until, img: imgUrl(bc, lowestImg.get(String(bc))), score: save * (0.6 + pct / 100) * Math.log2(2 + n) });
+  if (chosen.length >= 30) break;
 }
+chosen.sort((a, b) => b.score - a.score);
+const top = chosen.slice(0, 8), medal = ["🥇", "🥈", "🥉"];
+top.forEach((c, i) => {
+  const rank = medal[i] || "•";
+  picked.push(`${rank} <a href="${c.url}">${esc(c.name)}</a>\n   <b>${nis(c.sale)}</b> במקום ${nis(c.price)} · חוסכים ${nis(c.save)} (−${c.pct}%)${c.qty > 1 ? ` בקניית ${c.qty}` : ""} · ${esc(c.chain)}, ב-${c.n} סניפים${c.until ? ` · עד ${c.until}` : ""}`);
+  wa.push(`${rank} ${c.name}\n   *${nis(c.sale)}* במקום ${nis(c.price)} · חוסכים ${nis(c.save)} (−${c.pct}%)${c.qty > 1 ? ` בקניית ${c.qty}` : ""} · ${c.chain}${c.until ? ` · עד ${c.until}` : ""}`);
+  cards.push(c);
+});
+return { picked, cards, wa, top };
+}
+let { picked, cards, wa, top } = pick(true);
+if (picked.length < 5) ({ picked, cards, wa, top } = pick(false));
 if (!picked.length) { console.log("אין מבצעים להיום"); process.exit(0); }
 
 const [, m, dd] = today.split("-");
-const links = `📍 <a href="${SITE}prices/deals.html">כל המבצעים, ולפי עיר</a>\n🧺 <a href="${SITE}">איפה הסל שלכם הכי זול</a>`;
-const message = (l) => `🔥 <b>המבצעים הכי חזקים היום</b> · ${dd}/${m}\n\n${l.join("\n\n")}\n\n${links}`;
+const links = `👉 <a href="${SITE}#/deals?mode=swipe">למציאות באזור שלכם, בהחלקה</a>\n📍 <a href="${SITE}prices/deals.html">כל המבצעים, ולפי עיר</a>\n🧺 <a href="${SITE}">איפה הסל שלכם הכי זול</a>`;
+const bestSave = top.length ? Math.max(...top.map((c) => c.save)) : 0;
+const message = (l) => `🔥 <b>המבצעים הכי שווים היום</b> · ${dd}/${m}\nחיסכון של עד ${nis(bestSave)} למוצר אחד, בלי מועדון ובלי תנאים:\n\n${l.join("\n\n")}\n\n${links}`;
 const text = message(picked);
 // כיתוב של תמונה בטלגרם מוגבל ל-1024 תווים (בלי התגיות): כמה מבצעים שנכנסים
 const visible = (t) => t.replace(/<[^>]+>/g, "").replace(/&(amp|lt|gt);/g, "x").length;
@@ -123,12 +138,8 @@ footer b{color:#def78a;font-size:38px;font-weight:800;direction:ltr}
 const png = card();
 
 // דף שיתוף לערוץ הוואטסאפ: נפתח בטלפון, וכפתור אחד משתף את התמונה עם הטקסט (וואטסאפ לא מאפשרת שליחה אוטומטית לערוצים)
-const waText = `🔥 *המבצעים הכי חזקים היום* · ${dd}/${m}
+const waText = `🔥 *המבצעים הכי שווים היום* · ${dd}/${m}\nחיסכון של עד ${nis(bestSave)} למוצר אחד, בלי מועדון ובלי תנאים:\n\n${wa.join("\n\n")}\n\n👉 למציאות באזור שלכם: ${SITE}#/deals?mode=swipe\n📍 כל המבצעים ולפי עיר: ${SITE}prices/deals.html\n🧺 איפה הסל שלכם הכי זול: ${SITE}`;
 
-${wa.join("\n\n")}
-
-📍 כל המבצעים ולפי עיר: ${SITE}prices/deals.html
-🧺 איפה הסל שלכם הכי זול: ${SITE}`;
 if (existsSync(join(HERE, "dist"))) {
   const out = join(HERE, "dist", "share");
   mkdirSync(out, { recursive: true });
@@ -161,5 +172,5 @@ if (png) {
 }
 if (!j.ok) j = await api("sendMessage", new Blob([JSON.stringify({ chat_id: CHAT, text, parse_mode: "HTML", link_preview_options: { is_disabled: true } })], { type: "application/json" }));
 if (!j.ok) { console.error("השליחה לטלגרם נכשלה:", j.description); process.exit(1); }
-writeFileSync(LAST, today);
+writeFileSync(LAST, `${today}\n${top.map((c) => `${c.bc}:${c.sale}`).join(",")}`);
 console.log(`נשלח לטלגרם: ${png ? `תמונה ו-${k}` : picked.length} מבצעים`);
