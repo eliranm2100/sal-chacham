@@ -1,7 +1,7 @@
 // הודעה יומית לערוץ הטלגרם: המבצעים הכי חזקים היום בכל הארץ, עם קישור לאתר.
 // רץ אחרי בניית האתר (קורא את dist/data), פעם ביום מ-8 בבוקר (שעון ישראל).
 // צריך שני סודות ב-GitHub: TELEGRAM_BOT_TOKEN ו-TELEGRAM_CHAT_ID (למשל ‎@salchacham). בלעדיהם לא נשלח כלום.
-// התאריך של ההודעה האחרונה נשמר ב-data/telegram-last.txt (מועלה לשחרור site-state), כדי לא לשלוח פעמיים.
+// פעם ביום בבוקר (מ-8:00). התאריך של ההודעה האחרונה נשמר ב-data/telegram-last.txt (מועלה לשחרור site-state), כדי לא לשלוח פעמיים.
 // הרצה לבדיקה בלי שליחה: DRY=1 node tools/telegram-daily.mjs
 import { readFileSync, writeFileSync, existsSync, mkdtempSync, mkdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -20,7 +20,9 @@ const today = now.toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" });
 const hour = +now.toLocaleString("en-US", { timeZone: "Asia/Jerusalem", hour: "numeric", hour12: false });
 const last = existsSync(LAST) ? readFileSync(LAST, "utf8").trim() : "";
 // דף השיתוף לוואטסאפ (dist/share) נבנה בכל ריצה. לטלגרם שולחים רק פעם ביום
-const skip = DRY ? "" : !TOKEN || !CHAT ? "אין הגדרות טלגרם" : hour < 8 || hour >= 22 ? `עכשיו ${hour}:00 בישראל: שולחים רק בין 8:00 ל-22:00`
+// פעם ביום בבוקר: מ-8:00 (אם משהו התעכב, עד 12:00 ולא אחר כך). אם לא ידוע מתי נשלחה ההודעה האחרונה, לא שולחים
+const skip = DRY ? "" : !TOKEN || !CHAT ? "אין הגדרות טלגרם" : hour < 8 || hour >= 12 ? `עכשיו ${hour}:00 בישראל: שולחים רק בבוקר, בין 8:00 ל-12:00`
+  : !existsSync(join(HERE, "data", ".state-ok")) ? "לא ידוע אם ההודעה של היום כבר נשלחה: לא שולחים"
   : last === today ? "ההודעה של היום כבר נשלחה" : "";
 
 const read = (f) => JSON.parse(readFileSync(join(HERE, "dist", "data", f), "utf8"));

@@ -98,8 +98,16 @@ jobs:
       # מעלים חזרה רק אם ההורדה הצליחה, כדי שתקלה רגעית לא תמחק את הדוחות של החודשים הקודמים
       - name: הורדת מצב האתר
         run: |
+          # כל קובץ בנפרד: קובץ שעוד לא קיים לא מונע את השמירה של האחרים (כך הלך לאיבוד התאריך של ההודעה היומית,
+          # וההודעה נשלחה לערוץ בכל ריצה). רק קובץ שקיים ונכשל בהורדה עוצר את השמירה, כדי לא לדרוס אותו
           rm -f data/.state-ok
-          gh release download site-state -p reports.json -p telegram-last.txt -p game.json -D data --clobber -R ${{ github.repository }} && touch data/.state-ok || echo "לא הורד"
+          names=$(gh release view site-state --json assets -q '.assets[].name' -R ${{ github.repository }}) || { echo "אין גישה לשחרור"; exit 0; }
+          for f in reports.json telegram-last.txt game.json; do
+            if echo "$names" | grep -qx "$f"; then
+              gh release download site-state -p "$f" -D data --clobber -R ${{ github.repository }} || { echo "$f לא הורד"; exit 0; }
+            else echo "$f: עוד לא קיים"; fi
+          done
+          touch data/.state-ok
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -118,7 +126,7 @@ jobs:
       - name: שמירת מצב האתר
         continue-on-error: true
         run: |
-          if [ -f data/.state-ok ]; then gh release upload site-state data/reports.json data/telegram-last.txt $(ls data/game.json 2>/dev/null) --clobber -R ${{ github.repository }}; fi
+          if [ -f data/.state-ok ]; then gh release upload site-state $(ls data/reports.json data/telegram-last.txt data/game.json 2>/dev/null) --clobber -R ${{ github.repository }}; fi
         env:
           GH_TOKEN: ${{ github.token }}
 
