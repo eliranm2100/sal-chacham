@@ -29,7 +29,7 @@ jobs:
           node-version: 24
 
       - name: הנתונים האחרונים (מהעדכון השעתי)
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: data
           key: sal-db-deploy-${{ github.run_id }}

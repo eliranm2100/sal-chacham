@@ -34,7 +34,7 @@ jobs:
 
       # מסד הנתונים נשמר בין ריצות, כך שכל ריצה מורידה רק קבצים חדשים
       - name: שחזור מסד הנתונים
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: data
           key: sal-db-${{ github.run_id }}
@@ -86,7 +86,7 @@ jobs:
 
       - name: שמירת מסד הנתונים
         if: always()
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: data
           key: sal-db-${{ github.run_id }}
@@ -178,7 +178,7 @@ jobs:
         with:
           node-version: 24
       - name: שחזור מסד הנתונים מהעדכון הזה
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: data
           key: sal-db-${{ github.run_id }}
@@ -189,7 +189,7 @@ jobs:
           IMAGES_ONLY: 1
           IMAGES_MINUTES: 12
       - name: שמירת מסד הנתונים
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: data
           key: sal-db-${{ github.run_id }}-img
