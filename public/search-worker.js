@@ -3,7 +3,8 @@ import { buildIndex, search } from "./smart.js";
 
 const IMG_BASE = "https://images.openfoodfacts.org/images/products/";
 // "rl" = תמונת האריזה מהחנות המקוונת של רמי לוי (לפי ברקוד)
-const imgUrl = (bc, u) => (!u ? "" : u === "rl" ? `https://img.rami-levy.co.il/product/${bc}/small.jpg` : u.startsWith("http") ? u : IMG_BASE + u);
+const safeExtImg = (u) => { try { const x = new URL(u); return x.protocol === "https:" && ["images.openfoodfacts.org", "img.rami-levy.co.il"].includes(x.hostname) ? u : ""; } catch { return ""; } };
+const imgUrl = (bc, u) => (!u ? "" : u === "rl" ? `https://img.rami-levy.co.il/product/${bc}/small.jpg` : u.startsWith("http") ? safeExtImg(u) : IMG_BASE + u);
 // [ברקוד, שם, יצרן, סניפים, רשתות, מינ', מקס', שמות נוספים, תמונה, הרשת הכי זולה, רשימת הרשתות, גודל, מחלק ליחידת מידה, סוג יחידה]
 const chainsOf = (mask, names) => {
   const out = [];
