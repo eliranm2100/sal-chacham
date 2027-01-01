@@ -992,8 +992,8 @@ async function viewProduct(id) {
     const top = cl[cl.length - 1].min;
     $("#cCount").textContent = `· ${cl.length} רשתות`;
     if (animate || first) $("#pChains").innerHTML = cl.map((g, i) => `
-      <button class="ccard ${i === 0 ? "win" : ""} ${chain === g.chain ? "sel" : ""}" data-chain="${esc(g.chain)}" style="--i:${Math.min(i, 14)}">
-        <div class="cc-head">${chainTag(g.chain)}${i === 0 ? `<span class="crown">👑 הכי זול</span>` : `<span class="cc-diff">+${ils((g.min - cl[0].min) * qty)}</span>`}</div>
+      <button class="ccard ${g.min - cl[0].min < 0.005 ? "win" : ""} ${chain === g.chain ? "sel" : ""}" data-chain="${esc(g.chain)}" style="--i:${Math.min(i, 14)}">
+        <div class="cc-head">${chainTag(g.chain)}${g.min - cl[0].min < 0.005 ? `<span class="crown">👑 הכי זול</span>` : `<span class="cc-diff">+${ils((g.min - cl[0].min) * qty)}</span>`}</div>
         <div class="cc-price">${ils(g.min * qty)}${g.best?.sale && g.best.unit < g.best.price ? ` <span class="badge">🔥 מבצע</span>` : g.sale ? ` <span class="badge gray">יש מבצעים</span>` : ""}</div>
         <div class="cc-bar"><i style="width:${Math.max(6, (g.min / top) * 100)}%"></i></div>
         <div class="cc-meta">${g.n} סניפים${g.max > g.min ? ` · עד ${ils(g.max * qty)}` : ""}</div>

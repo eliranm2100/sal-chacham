@@ -402,7 +402,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 16px 80px; min-height: 100v
   background: var(--cs); color: var(--c); font-weight: 700; font-size: calc(14px * var(--fs)); max-width: 100%; min-width: 0;
 }
 /* שם הרשת תמיד מוצג במלואו: אם אין מקום בשורה אחת הוא יורד לשורה שנייה, בלי "…" */
-.ctag > span { min-width: 0; line-height: 1.15; overflow-wrap: break-word; }
+.ctag > span { min-width: 0; line-height: 1.15; overflow-wrap: normal; word-break: keep-all; hyphens: none; }
 /* בצ'יפי סינון (שורה שגוללת הצידה) השם נשאר בשורה אחת והצ'יפ מתרחב לפיו */
 .chip .ctag { white-space: nowrap; }
 .chip .ctag > span { overflow-wrap: normal; }
@@ -478,9 +478,9 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 16px 80px; min-height: 100v
 .ccard.sel { outline: 3px solid var(--brand-2); outline-offset: 2px; }
 /* כותרת הכרטיס: שם הרשת מקבל את כל הרוחב שנשאר, ויורד לשורה שנייה במקום להיחתך.
    ההפרש/הכתר נשארים בצד, בשורה אחת. */
-.cc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; min-width: 0; }
-.cc-head > .ctag { min-width: 0; flex: 0 1 auto; border-radius: 18px; }
-.cc-head > .crown, .cc-head > .cc-diff { flex: none; padding-top: 5px; }
+.cc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px 6px; min-width: 0; flex-wrap: wrap; }
+.cc-head > .ctag { min-width: min-content; flex: 0 1 auto; border-radius: 18px; }
+.cc-head > .crown, .cc-head > .cc-diff { flex: none; padding-top: 5px; margin-inline-start: auto; }
 .crown { font-size: calc(12px * var(--fs)); font-weight: 700; color: var(--brand); white-space: nowrap; }
 .cc-diff { font-size: calc(12px * var(--fs)); font-weight: 600; color: var(--accent); white-space: nowrap; }
 .cc-price { font-size: calc(24px * var(--fs)); font-weight: 800; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
