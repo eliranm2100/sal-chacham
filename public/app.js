@@ -604,7 +604,7 @@ function removeItem(id, el) {
 }
 
 function openDrawer(open = true) {
-  $("#drawer").classList.toggle("open", open);
+  const dr = $("#drawer"); dr.classList.toggle("open", open); dr.inert = !open; dr.setAttribute("aria-hidden", String(!open));
   $("#scrim").classList.toggle("open", open);
 }
 
@@ -1440,7 +1440,8 @@ async function viewDeals() {
   const counts = new Map(); for (const d of items) counts.set(d.chain, (counts.get(d.chain) || 0) + 1);
   collapseChips($("#dChains"), [`<button class="chip on" data-c="">כל הרשתות</button>`, ...[...counts].sort((a, b) => b[1] - a[1]).map(([c, n]) => `<button class="chip" data-c="${esc(c)}">${chainTag(c, "xs")} <small>${n}</small></button>`)].join(""));
   const IMG = "https://images.openfoodfacts.org/images/products/";
-  const dealImg = (d) => { const u = d.info[1]; return !u ? "" : u === "rl" ? `https://img.rami-levy.co.il/product/${d.bc}/small.jpg` : u.startsWith("http") ? u : IMG + u; };
+const safeExtImg = (u) => { try { const x = new URL(u); return x.protocol === "https:" && ["images.openfoodfacts.org", "img.rami-levy.co.il"].includes(x.hostname) ? u : ""; } catch { return ""; } };
+    const dealImg = (d) => { const u = d.info[1]; return !u ? "" : u === "rl" ? `https://img.rami-levy.co.il/product/${d.bc}/small.jpg` : u.startsWith("http") ? safeExtImg(u) : IMG + u; };
   // ---------- מצב החלקה: ערימת המציאות, ימינה לסל, שמאלה לדלג ----------
   const today = new Date().toLocaleDateString("en-CA");
   let seen = load("dealsSeen", null);
