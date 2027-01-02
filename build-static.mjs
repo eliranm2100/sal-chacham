@@ -249,7 +249,7 @@ const finish = () => {
   const name = bestName(p.name, alts);
   if (!SHOW_SMOKING && isSmoking(name)) { nSmoke++; return; }
   p.manufacturer = unescape(p.manufacturer || "");
-  const [size, per, unit] = sizeInfo(p.quantity, p.unit_qty, p.unit_measure, p.weighted);
+  const [size, per, unit] = sizeInfo(p.quantity, p.unit_qty, p.unit_measure, p.weighted, name);
   // [ברקוד, שם, יצרן, סניפים, רשתות, מינ', מקס', שמות נוספים, תמונה, הרשת הכי זולה, מסכת רשתות, גודל, מחלק ליחידת מידה, סוג יחידה]
   const cat = categoryOf(name);
   products.push([String(cur), name, p.manufacturer, rows.length, all.size, min, max, aliasesOf(cur, name, p.name), imgOf(cur), cheap, mask, size, per ? +per.toFixed(3) : 0, unit, cat]);
