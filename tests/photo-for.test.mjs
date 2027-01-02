@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { photoFor } from "../public/home.js";
-import { categoryOf } from "../lib/names.mjs";
+import { categoryOf, sizeInfo } from "../lib/names.mjs";
 
 // [שם מוצר, קטגוריית תמונה צפויה] 0 תינוקות 1 חיות 2 ניקיון 3 טיפוח 4 אלכוהול
 // 5 פירות/ירקות 6 משקאות 7 חלב/ביצים 8 בשר/דגים 9 קפואים 10 חטיפים 11 לחם 12 מכולת
@@ -36,6 +36,8 @@ const CASES = [
   ["בלו אנרגיה רגיל 250", "6"], ["ריוויון תנובה", "7"], ["כרית יפנית ניקול", "2"],
   ["צבר מטבוחה", "5"], ["קבנוס זוגלובק", "8"], ["ברקן רוזה בלאש", "4"],
   ["ברילה טורטליוני", "12"], ["בייביסיטר סטנדרט", "0"], ["צנימים בדץ", "11"], ["תותים", "berries"], ["תות שדה 250 גרם", "berries2"], ["פטל טרי", "berries2"],
+  ["ביצים L 12 יחידות", "eggs"], ["ביצים אורגניות", "eggs"], ["תבנית ביצים 30", "eggs"],
+  ["חיתולים למבוגרים 10 יח", "3"], ["חיתולי כלב 12 יחידות", "1"], ["חיתולים האגיס מידה 3 44 יחידות", "0"],
 ];
 test("photoFor: תמונה מתאימה לשם המוצר", () => {
   for (const [name, cat] of CASES) assert.equal(photoFor(name), `cats-photo/${cat}.svg`, name);
@@ -52,4 +54,20 @@ test("categoryOf: לנקום בוקאז הוא טיפוח, אושן ספריי �
   assert.equal(categoryOf("לנקום בוקאז רול און 50 מל"), 3);
   assert.equal(categoryOf("אושן ספריי מיץ חמוציות"), 6);
   assert.equal(categoryOf("חלב גוף ניוואה"), 3);
+  assert.equal(categoryOf("חיתולים למבוגרים 10 יח"), 3);
+  assert.equal(categoryOf("חיתולי כלב 12 יחידות"), 1);
+});
+test("sizeInfo: מספר יחידות ומשקל מהשם כשאין שדה מובנה", () => {
+  assert.deepEqual(sizeInfo(1, "יחידות", "", 0, "ביצים L 12 יחידות"), ["12 יח'", 12, 2]);
+  assert.deepEqual(sizeInfo(0, "", "", 0, "חיתולים האגיס מידה 3 44 יחידות"), ["44 יח'", 44, 2]);
+  assert.deepEqual(sizeInfo(0, "", "", 0, "תבנית ביצים 30"), ["30 יח'", 30, 2]);
+  assert.deepEqual(sizeInfo(0, "", "", 0, "שניצל דקיק 650ג"), ["650 גרם", 6.5, 0]);
+  assert.deepEqual(sizeInfo(0, "", "", 0, "קפה נמס עלית לדרך 50 גרם"), ["50 גרם", 0.5, 0]);
+  assert.deepEqual(sizeInfo(0, "", "", 0, "ביצים אורגניות"), ["", 0, 0]); // בלי כמות לא ממציאים
+});
+test("sizeInfo: שם שסותר שדה בבירור גובר, סטייה קטנה לא", () => {
+  assert.deepEqual(sizeInfo(400, "גרם", "", 0, "לחם קל מכוסמין מלא 450 גר"), ["450 גרם", 4.5, 0]);
+  assert.deepEqual(sizeInfo(750, 'מ"ל', "", 0, 'KH-7 מסיר שומנים 500 מ"ל'), ['500 מ"ל', 5, 1]);
+  assert.deepEqual(sizeInfo(173, "גרם", "", 0, "יוגורט עם אורז 175 גרם"), ["173 גרם", 1.73, 0]);
+  assert.deepEqual(sizeInfo(250, "גרם", "", 0, "קוטג שטראוס 5% עם סידן 250 גרם"), ["250 גרם", 2.5, 0]);
 });
