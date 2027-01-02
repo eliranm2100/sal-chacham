@@ -758,6 +758,26 @@ async function homeMore(el) {
 }
 
 // ---------- results page: all the products for a search ----------
+// כפילויות חיפוש: אותה סחורה טרייה נמכרת בכל רשת עם ברקוד פנימי אחר ושם זהה
+// ("תותים" ×7). מקבצים שם מנורמל זהה + אותה יחידה לכרטיס אחד עם טווח מחירים,
+// במקום שורת כרטיסים זהים. מחיר לק"ג (שקיל) לא מתערבב עם מחיר למארז.
+const normName = (n = "") => n.replace(/["'׳״]/g, "").replace(/\s+/g, " ").trim();
+const groupDupes = (items) => {
+  const seen = new Map(), out = [];
+  for (const p of items) {
+    const key = normName(p.name) + "|" + (p.unit === 3 ? "kg" : normName(p.size || ""));
+    const g = seen.get(key);
+    if (!g) { const c = { ...p, variants: p.variants || 1 }; seen.set(key, c); out.push(c); continue; }
+    g.variants += p.variants || 1;
+    g.stores += p.stores;
+    g.chainList = [...new Set([...(g.chainList || []), ...(p.chainList || [])])];
+    g.chains = g.chainList.length || g.chains;
+    if (p.priceMin < g.priceMin) { g.priceMin = p.priceMin; g.cheapChain = p.cheapChain; g.id = p.id; g.barcode = p.barcode; g.image = p.image || g.image; }
+    g.priceMax = Math.max(g.priceMax, p.priceMax);
+    g.alias = [g.alias, p.alias].filter(Boolean).join(" ");
+  }
+  return out;
+};
 const productCard = (p, i) => `
   <article class="pcard" data-id="${esc(p.id)}" style="--i:${Math.min(i, 16)}">
     <div class="pc-top">
@@ -765,12 +785,12 @@ const productCard = (p, i) => `
       ${p.size ? `<span class="pc-size">${esc(p.size)}</span>` : ""}
     </div>
     <h3 class="pc-name">${esc(p.name)}</h3>
-    <div class="pc-sub">${esc(p.manufacturer || "")}${p.manufacturer ? " · " : ""}<span dir="ltr">${esc(p.barcode)}</span></div>
+    <div class="pc-sub">${p.variants > 1 ? `${p.variants} גרסאות · ${p.chains} רשתות` : `${esc(p.manufacturer || "")}${p.manufacturer ? " · " : ""}<span dir="ltr">${esc(p.barcode)}</span>`}</div>
     <div class="pc-chains">${p.chainList?.length ? chainTags(p.chainList, 4) : `<span class="muted">${p.chains} רשתות</span>`}</div>
     <div class="pc-foot">
       <div class="pc-prices">
         ${p.cheapChain ? `<div class="pc-from">הכי זול ב<b>${esc(p.cheapChain)}</b></div>` : ""}
-        <div class="pc-price">${ils(p.priceMin)}</div>
+        <div class="pc-price">${ils(p.priceMin)}${p.unit === 3 ? ' <small class="pc-perkg">לק"ג</small>' : ""}</div>
         <div class="pc-range">${p.priceMax > p.priceMin ? `עד ${ils(p.priceMax)} · ` : ""}${p.stores} סניפים</div>
         ${p.per ? `<div class="pc-unit">${perUnit(p.priceMin, p)}</div>` : ""}
       </div>
@@ -796,7 +816,7 @@ async function viewResults(term, cat = null) {
   let r;
   try { r = isCat ? await api("category", { cat }) : await api("search", { term, all: 1, ...locParams() }); } catch (e) { $("#rGrid").innerHTML = `<div class="card err">${esc(e.message)}</div>`; return; }
   if (location.hash !== myHash) return;
-  let items = r.items, chain = "", sort = "rel", page = 0, diet = "";
+  let items = groupDupes(r.items), chain = "", sort = "rel", page = 0, diet = "";
   if (!items.length) {
     $("#rGrid").outerHTML = `<div class="card empty"><div class="big">🤔</div><h3>לא מצאנו מוצרים עבור "${esc(term)}"</h3><p>נסו מילה אחרת, שם מותג או ברקוד.</p></div>`;
     return;
@@ -834,7 +854,7 @@ async function viewResults(term, cat = null) {
       if (pg && !pg.disabled) { page = +pg.dataset.page; draw(); return toTop(); }
       if (e.target.closest("#rMore")) {
         const more = await api("search", { term, from: r.nextFrom, ...locParams() });
-        items = items.concat(more.items); r.nextFrom = more.nextFrom; page++; draw(); return toTop();
+        items = groupDupes(items.concat(more.items)); r.nextFrom = more.nextFrom; page++; draw(); return toTop();
       }
       const card = e.target.closest("[data-id]"); if (!card) return;
       const p = list.find((x) => x.id === card.dataset.id);
