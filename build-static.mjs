@@ -148,7 +148,7 @@ const flush = () => {
 // ---------- "המציאות באזור": המבצעים החזקים בכל עיר (הנחה של 15% ומעלה, על מוצרים שנמכרים ב-5 סניפים לפחות) ----------
 const cityOf = new Map(stores.map((s) => [s.sid, s.city]));
 const isEilat = (sid) => cityOf.get(sid) === NO_VAT_CITY;
-const dealsByCity = new Map(), dealProducts = {};
+const dealsByCity = new Map(), dealsByChain = new Map(), dealProducts = {};
 const addDeal = (city, score, deal) => {
   const l = dealsByCity.get(city) || dealsByCity.set(city, []).get(city);
   l.push([score, deal]);
@@ -173,11 +173,19 @@ function collectDeals(barcode, info, rows, saleOf) {
     const key = [chainOf.get(r.sid), sale.price, sale.minQty || 1, sale.club ? 1 : 0, cond].join("|");
     (same.get(key) || same.set(key, []).get(key)).push([r.price, score, deal]);
   }
-  // כל הארץ: עדיפות למבצע שתקף בהרבה סניפים. מוצג המחיר הרגיל האמצעי ביניהם, ומספר הסניפים נוסף בסוף
+  // כל הארץ ולפי רשת: עדיפות למבצע שתקף בהרבה סניפים. מוצג המחיר הרגיל האמצעי ביניהם, ומספר הסניפים נוסף בסוף
+  const bestChain = new Map(); // רשת → המבצע הכי טוב למוצר הזה ברשת
   for (const l of same.values()) {
     l.sort((a, b) => a[0] - b[0]);
     const [, score, deal] = l[l.length >> 1], total = score * Math.min(1, Math.log2(1 + l.length) / 5);
     if (!best.has("*") || best.get("*")[0] < total) best.set("*", [total, [...deal, l.length]]);
+    const c = chainOf.get(deal[1]);
+    if (!bestChain.has(c) || bestChain.get(c)[0] < total) bestChain.set(c, [total, [...deal, l.length]]);
+  }
+  for (const [c, [score, deal]] of bestChain) {
+    const l = dealsByChain.get(c) || dealsByChain.set(c, []).get(c);
+    l.push([score, deal]);
+    if (l.length > 240) { l.sort((a, b) => b[0] - a[0]); l.length = 120; }
   }
   if (!best.size) return;
   dealProducts[barcode] = info;
@@ -281,6 +289,13 @@ const week = weekMoves(db); // מה התייקר השבוע; null עד שיש ש
     c[city] = l.slice(0, city === "*" ? 150 : 60).map(([, d]) => d);
     for (const d of c[city]) used.add(d[0]);
   }
+  // מבצעים לפי רשת, לדפי "מבצעי [רשת] השבוע"
+  const chainDeals = {};
+  for (const [c, l] of dealsByChain) {
+    l.sort((a, b) => b[0] - a[0]);
+    chainDeals[c] = l.slice(0, 60).map(([, d]) => d);
+    for (const d of chainDeals[c]) used.add(d[0]);
+  }
   const p = {};
   for (const bc of used) p[bc] = dealProducts[bc];
   put("deals.json", { p, c });
@@ -296,7 +311,7 @@ const week = weekMoves(db); // מה התייקר השבוע; null עד שיש ש
   try { reports = JSON.parse(readFileSync(REPORTS, "utf8")); } catch {}
   const s = seo.write(OUT, {
     updated: db.prepare("SELECT v FROM meta WHERE k = 'last_ingest'").get()?.v || null,
-    deals: c, dealProducts: p, reports, week, version: V, gameFile: join(HERE, "data", "game.json"),
+    deals: c, dealProducts: p, chainDeals, reports, week, version: V, gameFile: join(HERE, "data", "game.json"),
     // המחיר הממוצע בארץ עכשיו ולפני כ-30 יום
     hist: (bc) => { const n = lastQ?.get(Number(bc), today - 3), o = oldQ?.get(Number(bc), today - 35, today - 28); return n?.avg && o?.avg ? { now: n.avg / 100, old: o.avg / 100 } : null; },
   });
